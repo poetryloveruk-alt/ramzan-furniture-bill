@@ -342,7 +342,7 @@ function drawBill(canvas,b,signed){
   if(b.note)txt("نوٹ: "+b.note,R,y+128*u,fit("نوٹ: "+b.note,CW-tw-60*u,28,600),"#2b1a0c","right",600);
   (b.payments||[]).slice(-5).forEach((pm,i)=>{
     txt("وصولی: "+fmtDate(pm.date)+" — "+fmt(pm.amount)+" روپے",R,y+(b.note?172:128)*u+i*40*u,24,"#177245","right",600);});
-  const sy=H-215*u,sx=R-430*u;
+  const sy=H-215*u,sx=L+10*u;
   if(signed){ctx.save();ctx.translate(sx+215*u,sy-62*u);ctx.rotate(-0.07);
     ctx.fillStyle="#182666";ctx.font=(118*u)+'px Allura,"Segoe Script",cursive';
     ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("Amjad",0,0);ctx.restore();
