@@ -13,6 +13,9 @@ function num(v){const n=parseFloat(String(v??"").replace(/,/g,""));return isNaN(
 function fmt(n){return Math.round(n).toLocaleString("en-US");}
 function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function fmtDate(s){if(!s)return"—";const p=s.split("-");return p.length===3?p[2]+"-"+p[1]+"-"+p[0]:s;}
+function billCode(b){return b.code||String(b.no);}
+function newBillCode(){let c;do{c="KHP-"+Math.floor(10000+Math.random()*90000);}
+  while(DB.bills.some(b=>b.code===c));return c;}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2800);}
 function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LKEY));if(d&&Array.isArray(d.bills))return d;}catch(e){}return{bills:[],ledger:[],nextNo:1};}
@@ -138,7 +141,7 @@ function addItem(name,price){
 function collect(){
   const items=[...document.querySelectorAll(".itemRow")].map(r=>({name:r.querySelector(".itName").value.trim(),price:num(r.querySelector(".itPrice").value)})).filter(i=>i.name||i.price>0);
   const old=editingId?DB.bills.find(b=>b.id===editingId):null;
-  return{id:editingId||"",no:old?old.no:DB.nextNo,customer:$("custName").value.trim(),mobile:$("custMobile").value.trim(),address:$("custAddress").value.trim(),
+  return{id:editingId||"",no:old?old.no:DB.nextNo,code:old?old.code:"",customer:$("custName").value.trim(),mobile:$("custMobile").value.trim(),address:$("custAddress").value.trim(),
     date:$("billDate").value||today(),pickup:$("pickupDate").value,items,discount:0,
     advance:num($("advance").value),polish:(document.querySelector('input[name="polish"]:checked')||{}).value||"",note:$("note").value.trim(),payments:old?(old.payments||[]):[]};
 }
@@ -168,20 +171,20 @@ function saveBill(announce){
   if(!b.items.length||totals(b).sub<=0){toast("کم از کم ایک چیز اور اس کی قیمت لکھیں");return null;}
   if(editingId){const i=DB.bills.findIndex(x=>x.id===editingId);b.id=editingId;
     if(i>=0)DB.bills[i]=b;else DB.bills.unshift(b);}
-  else{b.id=uid();b.no=DB.nextNo++;DB.bills.unshift(b);editingId=b.id;$("formTitle").textContent="بل نمبر "+b.no+" — ترمیم";}
+  else{b.id=uid();b.no=DB.nextNo++;b.code=newBillCode();DB.bills.unshift(b);editingId=b.id;$("formTitle").textContent="بل نمبر "+billCode(b)+" — ترمیم";}
   syncAdvanceLedger(b);persist();localStorage.removeItem(DRAFT);refresh();
-  if(announce)toast("بل نمبر "+b.no+" محفوظ ہو گیا");return b;
+  if(announce)toast("بل نمبر "+billCode(b)+" محفوظ ہو گیا");return b;
 }
 function syncAdvanceLedger(b){const id="adv-"+b.id,i=DB.ledger.findIndex(e=>e.id===id);
-  if(b.advance>0){const e={id,type:"in",detail:"بل نمبر "+b.no+" — "+b.customer+" (ایڈوانس)",amount:b.advance,date:b.date,billId:b.id,auto:true};
+  if(b.advance>0){const e={id,type:"in",detail:"بل نمبر "+billCode(b)+" — "+b.customer+" (ایڈوانس)",amount:b.advance,date:b.date,billId:b.id,auto:true};
     if(i>=0)DB.ledger[i]=e;else DB.ledger.unshift(e);}
   else if(i>=0)DB.ledger.splice(i,1);}
 
 /* ---------- old bills ---------- */
 function renderBills(){const q=$("billSearch").value.trim().toLowerCase();
-  const list=DB.bills.filter(b=>!q||b.customer.toLowerCase().includes(q)||b.mobile.includes(q)||(b.address||"").toLowerCase().includes(q)||String(b.no)===q);
+  const list=DB.bills.filter(b=>!q||b.customer.toLowerCase().includes(q)||b.mobile.includes(q)||(b.address||"").toLowerCase().includes(q)||String(b.no)===q||(b.code||"").toLowerCase().includes(q));
   $("billList").innerHTML=list.length?list.map(b=>{const t=totals(b);return(
-   '<div class="billCard"><b>'+esc(b.customer)+'</b> <span class="meta">بل نمبر '+b.no+"</span>"+
+   '<div class="billCard"><b>'+esc(b.customer)+'</b> <span class="meta">بل نمبر '+billCode(b)+"</span>"+
    '<div class="meta">تاریخ: '+fmtDate(b.date)+(b.mobile?' | <span dir="ltr">'+esc(b.mobile)+"</span>":"")+
    (b.pickup?" | مال اٹھانا: "+fmtDate(b.pickup):"")+(b.address?"<br>پتہ: "+esc(b.address):"")+"</div>"+
    "<div>کل رقم: <b>"+fmt(t.payable)+"</b> روپے &nbsp; وصول: <b>"+fmt(t.paid)+"</b> روپے &nbsp; "+
@@ -192,12 +195,12 @@ function renderBills(){const q=$("billSearch").value.trim().toLowerCase();
    '<button class="red" onclick="deleteBill(\''+b.id+'\',this)">حذف</button></div></div>');}).join("")
    :'<div class="card">کوئی بل نہیں ملا۔</div>';}
 function openBill(id){const b=DB.bills.find(x=>x.id===id);if(!b)return;
-  editingId=id;$("formTitle").textContent="بل نمبر "+b.no+" — ترمیم";fillForm(b);showTab("bill");}
+  editingId=id;$("formTitle").textContent="بل نمبر "+billCode(b)+" — ترمیم";fillForm(b);showTab("bill");}
 function takePayment(id){const b=DB.bills.find(x=>x.id===id);if(!b)return;const t=totals(b);
   const v=prompt("بقایا "+fmt(t.balance)+" روپے ہے۔ کتنی رقم وصول ہوئی؟",t.balance);if(v===null)return;
   const amt=num(v);if(amt<=0){toast("درست رقم لکھیں");return;}
   b.payments=b.payments||[];b.payments.push({date:today(),amount:amt});
-  DB.ledger.unshift({id:uid(),type:"in",detail:"بل نمبر "+b.no+" — "+b.customer+" (بقایا وصولی)",amount:amt,date:today(),billId:b.id,auto:true});
+  DB.ledger.unshift({id:uid(),type:"in",detail:"بل نمبر "+billCode(b)+" — "+b.customer+" (بقایا وصولی)",amount:amt,date:today(),billId:b.id,auto:true});
   persist();renderBills();toast(fmt(amt)+" روپے وصولی درج ہو گئی");}
 function deleteBill(id,btn){const b=DB.bills.find(x=>x.id===id);if(!b)return;
   if(btn&&btn.dataset.arm!=="1"){btn.dataset.arm="1";btn.textContent="یقینی حذف کریں؟";
@@ -205,7 +208,44 @@ function deleteBill(id,btn){const b=DB.bills.find(x=>x.id===id);if(!b)return;
   DB.bills=DB.bills.filter(x=>x.id!==id);
   DB.ledger=DB.ledger.filter(e=>e.billId!==id);
   if(editingId===id)newBill();
-  persist();renderBills();toast("بل نمبر "+b.no+" حذف ہو گیا");}
+  persist();renderBills();toast("بل نمبر "+billCode(b)+" حذف ہو گیا");}
+function setLedType(t){ledType=t;$("tgIn").className=t==="in"?"onIn":"";$("tgOut").className=t==="out"?"onOut":"";}
+function saveLedger(){const detail=$("ledDetail").value.trim(),amount=num($("ledAmount").value),date=$("ledDate").value||today();
+  if(!detail){toast("تفصیل لکھیں");return;}if(amount<=0){toast("رقم لکھیں");return;}
+  if(editingLedId){const e=DB.ledger.find(x=>x.id===editingLedId);
+    if(e)Object.assign(e,{type:ledType,detail,amount,date});
+    editingLedId=null;$("ledTitle").textContent="آمدن / خرچ شامل کریں";}
+  else DB.ledger.unshift({id:uid(),type:ledType,detail,amount,date});
+  $("ledDetail").value="";$("ledAmount").value="";$("ledDate").value=today();
+  persist();renderLedger();toast("حساب درج ہو گیا");}
+function renderLedger(){let ti=0,to=0;DB.ledger.forEach(e=>e.type==="in"?ti+=e.amount:to+=e.amount);
+  $("totIn").textContent=fmt(ti);$("totOut").textContent=fmt(to);$("totBal").textContent=fmt(ti-to);
+  const q=$("ledSearch").value.trim().toLowerCase();
+  const list=[...DB.ledger].sort((a,b)=>b.date.localeCompare(a.date)).filter(e=>!q||e.detail.toLowerCase().includes(q));
+  $("ledList").innerHTML=list.length?list.map(e=>(
+   '<div class="ledCard"><div class="ledRow"><div><b>'+esc(e.detail)+'</b><div class="meta">'+fmtDate(e.date)+(e.auto?" | بل سے خود درج":"")+'</div></div>'+
+   '<div class="'+(e.type==="in"?"amtIn":"amtOut")+'">'+(e.type==="in"?"+":"−")+" "+fmt(e.amount)+"</div></div>"+
+   (e.auto?"":'<div class="mini" style="grid-template-columns:1fr 1fr"><button onclick="editLedger(\''+e.id+'\')">ترمیم</button><button class="red" onclick="deleteLedger(\''+e.id+'\')">حذف</button></div>')+"</div>")).join("")
+   :'<div class="card">ابھی کوئی حساب درج نہیں۔</div>';}
+function editLedger(id){const e=DB.ledger.find(x=>x.id===id);if(!e)return;
+  editingLedId=id;setLedType(e.type);$("ledDetail").value=e.detail;$("ledAmount").value=e.amount;$("ledDate").value=e.date;
+  $("ledTitle").textContent="حساب میں ترمیم";window.scrollTo(0,0);}
+function deleteLedger(id){if(!confirm("یہ حساب حذف کر دیں؟"))return;
+  DB.ledger=DB.ledger.filter(e=>e.id!==id);persist();renderLedger();toast("حذف ہو گیا");}
+
+/* ---------- backup ---------- */
+function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);}
+function exportBackup(){download(new Blob([JSON.stringify(DB,null,2)],{type:"application/json"}),"ramzan-furniture-backup-"+today()+".json");toast("بیک اپ فائل بن گئی");}
+function importBackup(input){const f=input.files[0];if(!f)return;
+  f.text().then(s=>{try{const d=JSON.parse(s);
+    if(!Array.isArray(d.bills)||!Array.isArray(d.ledger))throw 0;
+    if(!confirm("بیک اپ واپس لانے سے موجودہ حساب اس سے بدل جائے گا اور آن لائن بھی یہی محفوظ ہوگا۔ جاری رکھیں؟"))return;
+    DB=d;DB.nextNo=d.nextNo||(Math.max(0,...d.bills.map(b=>b.no||0))+1);
+    persist();newBill();renderBills();renderLedger();toast("بیک اپ واپس آ گیا اور آن لائن محفوظ ہو رہا ہے");
+  }catch(e){toast("یہ درست بیک اپ فائل نہیں");}});input.value="";}
+
+/* ---------- bill drawing ---------- */
 function drawBill(canvas,b,signed){
   const W=canvas.width,H=canvas.height,u=W/1240,ctx=canvas.getContext("2d"),t=totals(b);
   ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
@@ -240,7 +280,7 @@ function drawBill(canvas,b,signed){
     txt(value,x+w-18*u,y+62*u,fit(value,w-36*u,32,ltr?700:700,ltr?"Georgia,serif":undefined),"#2b1a0c","right",700,ltr?"Georgia,serif":undefined);
     ctx.direction="rtl";}
   const mw=(CW-20*u)/3;
-  metaBox(R-mw,394*u,mw,"بل نمبر",String(b.no),true);
+  metaBox(R-mw,394*u,mw,"بل نمبر",billCode(b),true);
   metaBox(R-2*mw-10*u,394*u,mw,"تاریخ",fmtDate(b.date),true);
   metaBox(L,394*u,mw,"مال اٹھانے کی تاریخ",b.pickup?fmtDate(b.pickup):"—",true);
   const hw=(CW-12*u)/2;
@@ -304,12 +344,12 @@ function drawBill(canvas,b,signed){
 function renderHi(signed){const b=saveBill(false);if(!b)return null;
   const c=document.createElement("canvas");c.width=2480;c.height=3508;drawBill(c,b,signed);return{canvas:c,bill:b};}
 function exportPNG(){const r=renderHi(true);if(!r)return;
-  r.canvas.toBlob(bl=>{download(bl,"Ramzan-Furniture-Bill-"+r.bill.no+".png");toast("PNG سلپ بن گئی، دستخط سمیت");},"image/png");}
+  r.canvas.toBlob(bl=>{download(bl,"Ramzan-Furniture-Bill-"+billCode(r.bill)+".png");toast("PNG سلپ بن گئی، دستخط سمیت");},"image/png");}
 async function sharePNG(){const r=renderHi(true);if(!r)return;
   const bl=await new Promise(res=>r.canvas.toBlob(res,"image/png"));
-  const file=new File([bl],"Ramzan-Furniture-Bill-"+r.bill.no+".png",{type:"image/png"});
+  const file=new File([bl],"Ramzan-Furniture-Bill-"+billCode(r.bill)+".png",{type:"image/png"});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],title:"رمضان فرنیچر ہاؤس — بل نمبر "+r.bill.no});return;}catch(e){if(e.name==="AbortError")return;}}
+    try{await navigator.share({files:[file],title:"رمضان فرنیچر ہاؤس — بل نمبر "+billCode(r.bill)});return;}catch(e){if(e.name==="AbortError")return;}}
   download(bl,file.name);toast("سلپ محفوظ ہو گئی، واٹس ایپ سے بھیج دیں");}
 function buildPDF(jpeg,w,h){
   const enc=new TextEncoder(),parts=[],offsets=[];let len=0;
@@ -331,7 +371,7 @@ function buildPDF(jpeg,w,h){
   return new Blob([out],{type:"application/pdf"});}
 function exportPDF(){const r=renderHi(false);if(!r)return;
   r.canvas.toBlob(async bl=>{const jpeg=new Uint8Array(await bl.arrayBuffer());
-    download(buildPDF(jpeg,r.canvas.width,r.canvas.height),"Ramzan-Furniture-Bill-"+r.bill.no+".pdf");
+    download(buildPDF(jpeg,r.canvas.width,r.canvas.height),"Ramzan-Furniture-Bill-"+billCode(r.bill)+".pdf");
     toast("PDF بن گئی، دستخط کی جگہ خالی ہے");},"image/jpeg",0.92);}
 
 /* ---------- init ---------- */
