@@ -62,15 +62,20 @@ function loginGoogle(){
   const redirect=location.origin+location.pathname;
   location.href=SB_URL+"/auth/v1/authorize?provider=google&redirect_to="+encodeURIComponent(redirect);
 }
+function jwtUser(tok){try{const p=JSON.parse(atob(tok.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));
+  return{id:p.sub,email:p.email||""};}catch(e){return null;}}
 async function handleAuthReturn(){
   if(location.hash.includes("access_token")){
     const p=new URLSearchParams(location.hash.slice(1));
     session={access_token:p.get("access_token"),refresh_token:p.get("refresh_token")};
     history.replaceState(null,"",location.pathname);
-    const r=await sb("/auth/v1/user");if(r.ok){const u=await r.json();session.user={id:u.id,email:u.email};}
+    session.user=jwtUser(session.access_token);
+    if(!session.user){const r=await sb("/auth/v1/user").catch(()=>null);
+      if(r&&r.ok){const u=await r.json();session.user={id:u.id,email:u.email};}}
     localStorage.setItem(SESS,JSON.stringify(session));
   }else{
     try{session=JSON.parse(localStorage.getItem(SESS));}catch(e){session=null;}
+    if(session&&!session.user)session.user=jwtUser(session.access_token);
     if(session&&!session.user){const r=await sb("/auth/v1/user").catch(()=>null);
       if(r&&r.ok){const u=await r.json();session.user={id:u.id,email:u.email};localStorage.setItem(SESS,JSON.stringify(session));}
       else if(r&&r.status===401){session=null;localStorage.removeItem(SESS);}}
