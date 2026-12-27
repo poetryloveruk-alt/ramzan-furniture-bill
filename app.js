@@ -266,8 +266,8 @@ function drawBill(canvas,b,signed){
   txt(SHOP.addr,tx,202*u,fit(SHOP.addr,tx-60*u,36),"#f7ead2","right",600);
   txt(SHOP.names,tx,266*u,fit(SHOP.names,tx-40*u,37),"#f3d27a","right",600);
   ctx.direction="ltr";txt(SHOP.phones,tx,322*u,36,"#f3d27a","right",700,"Georgia,serif");ctx.direction="rtl";
-  ctx.fillStyle="#c9962e";ctx.fillRect(0,340*u,W,48*u);
-  txt(SHOP.tag,W/2,356*u,27,"#2b1a0c","center",700);
+  ctx.fillStyle="#c9962e";ctx.fillRect(0,338*u,W,54*u);
+  txt(SHOP.tag,W/2,368*u,26,"#2b1a0c","center",700);
   ctx.save();ctx.translate(150*u,318*u);ctx.rotate(-0.18);
   ctx.strokeStyle="rgba(190,30,30,.9)";ctx.lineWidth=5*u;
   ctx.beginPath();ctx.arc(0,0,82*u,0,7);ctx.stroke();
@@ -356,7 +356,7 @@ function drawBill(canvas,b,signed){
   txt(SHOP.addr,W/2,H-46*u,fit(SHOP.addr,W-160*u,29,600),"#f7ead2","center",600);
 }
 function renderHi(signed){const b=saveBill(false);if(!b)return null;
-  const c=document.createElement("canvas");c.width=2480;c.height=3508;drawBill(c,b,signed);return{canvas:c,bill:b};}
+  const c=document.createElement("canvas");c.width=3720;c.height=5260;drawBill(c,b,signed);return{canvas:c,bill:b};}
 function exportPNG(){const r=renderHi(true);if(!r)return;
   r.canvas.toBlob(bl=>{download(bl,"Ramzan-Furniture-Bill-"+billCode(r.bill)+".png");toast("PNG سلپ بن گئی، دستخط سمیت");},"image/png");}
 async function sharePNG(){const r=renderHi(true);if(!r)return;
@@ -386,7 +386,7 @@ function buildPDF(jpeg,w,h){
 function exportPDF(){const r=renderHi(false);if(!r)return;
   r.canvas.toBlob(async bl=>{const jpeg=new Uint8Array(await bl.arrayBuffer());
     download(buildPDF(jpeg,r.canvas.width,r.canvas.height),"Ramzan-Furniture-Bill-"+billCode(r.bill)+".pdf");
-    toast("PDF بن گئی، دستخط کی جگہ خالی ہے");},"image/jpeg",0.92);}
+    toast("PDF بن گئی، دستخط کی جگہ خالی ہے");},"image/jpeg",0.96);}
 
 /* ---------- init ---------- */
 ["custName","custMobile","custAddress","billDate","pickupDate","advance","note"].forEach(id=>$(id).addEventListener("input",refresh));
