@@ -135,7 +135,7 @@ function collect(){
   const old=editingId?DB.bills.find(b=>b.id===editingId):null;
   return{id:editingId||"",no:old?old.no:DB.nextNo,customer:$("custName").value.trim(),mobile:$("custMobile").value.trim(),address:$("custAddress").value.trim(),
     date:$("billDate").value||today(),pickup:$("pickupDate").value,items,discount:0,
-    advance:num($("advance").value),note:$("note").value.trim(),payments:old?(old.payments||[]):[]};
+    advance:num($("advance").value),polish:(document.querySelector('input[name="polish"]:checked')||{}).value||"",note:$("note").value.trim(),payments:old?(old.payments||[]):[]};
 }
 function totals(b){const sub=b.items.reduce((s,i)=>s+i.price,0),payable=sub,
   extra=(b.payments||[]).reduce((s,p)=>s+p.amount,0),paid=b.advance+extra;
@@ -151,7 +151,7 @@ function refresh(){
 }
 function fillForm(b){$("custName").value=b.customer||"";$("custMobile").value=b.mobile||"";$("custAddress").value=b.address||"";
   $("billDate").value=b.date||today();$("pickupDate").value=b.pickup||"";
-  $("advance").value=b.advance||0;$("note").value=b.note||"";
+  $("advance").value=b.advance||0;document.querySelectorAll('input[name="polish"]').forEach(r=>r.checked=r.value===(b.polish||""));$("note").value=b.note||"";
   $("items").innerHTML="";(b.items&&b.items.length?b.items:[{}]).forEach(i=>addItem(i.name,i.price));refresh();}
 function newBill(keep){editingId=null;$("formTitle").textContent="نیا بل بنائیں";
   if(!keep)localStorage.removeItem(DRAFT);fillForm({date:today(),items:[{}]});}
@@ -181,6 +181,7 @@ function renderBills(){const q=$("billSearch").value.trim().toLowerCase();
    (b.pickup?" | مال اٹھانا: "+fmtDate(b.pickup):"")+(b.address?"<br>پتہ: "+esc(b.address):"")+"</div>"+
    "<div>کل رقم: <b>"+fmt(t.payable)+"</b> روپے &nbsp; وصول: <b>"+fmt(t.paid)+"</b> روپے &nbsp; "+
    (t.balance>0?'<span class="due">بقایا: '+fmt(t.balance)+" روپے</span>":'<span class="done">مکمل وصول</span>')+"</div>"+
+   ((b.payments||[]).length?'<div class="meta">'+b.payments.map(pm=>"وصولی "+fmtDate(pm.date)+": "+fmt(pm.amount)+" روپے").join(" &nbsp;|&nbsp; ")+"</div>":"")+
    '<div class="mini"><button onclick="openBill(\''+b.id+'\')">کھولیں / ترمیم</button>'+
    (t.balance>0?'<button class="green" onclick="takePayment(\''+b.id+'\')">بقایا وصول کریں</button>':"<button disabled>مکمل</button>")+
    '<button class="red" onclick="deleteBill(\''+b.id+'\')">حذف</button></div></div>');}).join("")
@@ -255,7 +256,9 @@ function drawBill(canvas,b,signed){
   txt(SHOP.name,tx,68*u,fit(SHOP.name,tx-60*u,106),"#f3d27a");
   txt(SHOP.addr,tx,202*u,fit(SHOP.addr,tx-60*u,36),"#f7ead2","right",600);
   txt(SHOP.names,tx,266*u,fit(SHOP.names,tx-40*u,37),"#f3d27a","right",600);
-  ctx.direction="ltr";txt(SHOP.phones,tx,330*u,36,"#f3d27a","right",700,"Georgia,serif");ctx.direction="rtl";
+  ctx.direction="ltr";txt(SHOP.phones,tx,322*u,36,"#f3d27a","right",700,"Georgia,serif");ctx.direction="rtl";
+  ctx.fillStyle="#c9962e";ctx.fillRect(0,340*u,W,48*u);
+  txt(SHOP.tag,W/2,356*u,27,"#2b1a0c","center",700);
   ctx.save();ctx.translate(40*u,H/2);ctx.rotate(-Math.PI/2);
   ctx.fillStyle="rgba(170,20,20,.8)";ctx.font="700 "+(30*u)+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="middle";
   try{ctx.letterSpacing=(7*u)+"px";}catch(e){}
@@ -308,7 +311,14 @@ function drawBill(canvas,b,signed){
   txt(t.balance>0?"بقایا":"بقایا، مکمل وصول",L+tw-16*u,by+2*u,30,"#fff");
   ctx.direction="ltr";ctx.fillStyle="#fff";ctx.textAlign="left";ctx.font="700 "+(37*u)+"px Georgia,serif";
   ctx.fillText(fmt(Math.max(0,t.balance)),L+16*u,by+2*u);ctx.direction="rtl";
-  if(b.note)txt("نوٹ: "+b.note,R,y+12*u,fit("نوٹ: "+b.note,CW-tw-60*u,28,600),"#2b1a0c","right",600);
+  ["لال پالش","پیپسی پالش"].forEach((pl,i)=>{const py=y+i*58*u;
+    ctx.strokeStyle="#4a2a10";ctx.lineWidth=2.5*u;ctx.strokeRect(R-38*u,py-19*u,38*u,38*u);
+    if(b.polish===pl){ctx.strokeStyle="#a11111";ctx.lineWidth=6*u;ctx.beginPath();
+      ctx.moveTo(R-32*u,py);ctx.lineTo(R-20*u,py+13*u);ctx.lineTo(R-4*u,py-15*u);ctx.stroke();}
+    txt(pl,R-56*u,py,30,"#2b1a0c","right",600);});
+  if(b.note)txt("نوٹ: "+b.note,R,y+128*u,fit("نوٹ: "+b.note,CW-tw-60*u,28,600),"#2b1a0c","right",600);
+  (b.payments||[]).slice(-5).forEach((pm,i)=>{
+    txt("وصولی: "+fmtDate(pm.date)+" — "+fmt(pm.amount)+" روپے",R,y+(b.note?172:128)*u+i*40*u,24,"#177245","right",600);});
   const sy=H-215*u,sx=R-430*u;
   if(signed){ctx.save();ctx.translate(sx+215*u,sy-62*u);ctx.rotate(-0.07);
     ctx.fillStyle="#182666";ctx.font=(118*u)+'px Allura,"Segoe Script",cursive';
