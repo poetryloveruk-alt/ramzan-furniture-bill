@@ -308,8 +308,7 @@ function drawBill(canvas,b,signed){
   txt(t.balance>0?"بقایا":"بقایا، مکمل وصول",L+tw-16*u,by+2*u,30,"#fff");
   ctx.direction="ltr";ctx.fillStyle="#fff";ctx.textAlign="left";ctx.font="700 "+(37*u)+"px Georgia,serif";
   ctx.fillText(fmt(Math.max(0,t.balance)),L+16*u,by+2*u);ctx.direction="rtl";
-  txt(SHOP.tag,R,y+12*u,fit(SHOP.tag,CW-tw-60*u,31),"#8a5a24");
-  if(b.note)txt("نوٹ: "+b.note,R,y+72*u,fit("نوٹ: "+b.note,CW-tw-60*u,28,600),"#2b1a0c","right",600);
+  if(b.note)txt("نوٹ: "+b.note,R,y+12*u,fit("نوٹ: "+b.note,CW-tw-60*u,28,600),"#2b1a0c","right",600);
   const sy=H-215*u,sx=R-430*u;
   if(signed){ctx.save();ctx.translate(sx+215*u,sy-62*u);ctx.rotate(-0.07);
     ctx.fillStyle="#182666";ctx.font=(118*u)+'px Allura,"Segoe Script",cursive';
