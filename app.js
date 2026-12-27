@@ -206,6 +206,101 @@ function deleteBill(id,btn){const b=DB.bills.find(x=>x.id===id);if(!b)return;
   DB.ledger=DB.ledger.filter(e=>e.billId!==id);
   if(editingId===id)newBill();
   persist();renderBills();toast("بل نمبر "+b.no+" حذف ہو گیا");}
+function drawBill(canvas,b,signed){
+  const W=canvas.width,H=canvas.height,u=W/1240,ctx=canvas.getContext("2d"),t=totals(b);
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+  const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();};
+  function txt(s,x,y,size,color,align,weight,family){ctx.fillStyle=color;ctx.textAlign=align||"right";ctx.textBaseline="middle";
+    ctx.font=(weight||700)+" "+(size*u)+"px "+(family||'"Noto Nastaliq Urdu",serif');ctx.fillText(s,x,y);}
+  function fit(s,maxW,size,weight,family){let s2=size;
+    ctx.font=(weight||700)+" "+(s2*u)+"px "+(family||'"Noto Nastaliq Urdu",serif');
+    while(ctx.measureText(s).width>maxW&&s2>15){s2-=2;ctx.font=(weight||700)+" "+(s2*u)+"px "+(family||'"Noto Nastaliq Urdu",serif');}return s2;}
+  const g=ctx.createLinearGradient(0,0,W,372*u);g.addColorStop(0,"#4a2a10");g.addColorStop(1,"#241105");
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,372*u);
+  const cx=W-185*u,cy=186*u,cr=148*u;
+  ctx.save();ctx.beginPath();ctx.arc(cx,cy,cr,0,7);ctx.clip();
+  if(logoImg.complete&&logoImg.naturalWidth)ctx.drawImage(logoImg,cx-cr,cy-cr,cr*2,cr*2);ctx.restore();
+  ctx.strokeStyle="#d4af37";ctx.lineWidth=5*u;ctx.beginPath();ctx.arc(cx,cy,cr,0,7);ctx.stroke();
+  const tx=W-370*u;
+  txt(SHOP.name,tx,68*u,fit(SHOP.name,tx-60*u,106),"#f3d27a");
+  txt(SHOP.addr,tx,202*u,fit(SHOP.addr,tx-60*u,36),"#f7ead2","right",600);
+  txt(SHOP.names,tx,266*u,fit(SHOP.names,tx-40*u,37),"#f3d27a","right",600);
+  ctx.direction="ltr";txt(SHOP.phones,tx,322*u,36,"#f3d27a","right",700,"Georgia,serif");ctx.direction="rtl";
+  ctx.fillStyle="#c9962e";ctx.fillRect(0,340*u,W,48*u);
+  txt(SHOP.tag,W/2,356*u,27,"#2b1a0c","center",700);
+  ctx.save();ctx.translate(40*u,H/2);ctx.rotate(-Math.PI/2);
+  ctx.fillStyle="rgba(170,20,20,.8)";ctx.font="700 "+(30*u)+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  try{ctx.letterSpacing=(7*u)+"px";}catch(e){}
+  ctx.fillText("NOT VALID FOR COURT",0,0);ctx.restore();try{ctx.letterSpacing="0px";}catch(e){}
+  const L=88*u,R=W-64*u,CW=R-L;
+  function metaBox(x,y,w,label,value,ltr){ctx.fillStyle="#fbf4e3";rr(x,y,w,88*u,14*u);ctx.fill();
+    ctx.strokeStyle="#d9c391";ctx.lineWidth=2*u;rr(x,y,w,88*u,14*u);ctx.stroke();
+    txt(label,x+w-18*u,y+24*u,25,"#8a5a24");
+    if(ltr)ctx.direction="ltr";
+    txt(value,x+w-18*u,y+62*u,fit(value,w-36*u,32,ltr?700:700,ltr?"Georgia,serif":undefined),"#2b1a0c","right",700,ltr?"Georgia,serif":undefined);
+    ctx.direction="rtl";}
+  const mw=(CW-20*u)/3;
+  metaBox(R-mw,394*u,mw,"بل نمبر",String(b.no),true);
+  metaBox(R-2*mw-10*u,394*u,mw,"تاریخ",fmtDate(b.date),true);
+  metaBox(L,394*u,mw,"مال اٹھانے کی تاریخ",b.pickup?fmtDate(b.pickup):"—",true);
+  const hw=(CW-12*u)/2;
+  metaBox(R-hw,492*u,hw,"گاہک کا نام",b.customer||"—");
+  metaBox(L,492*u,hw,"موبائل نمبر",b.mobile||"—",true);
+  ctx.fillStyle="#fbf4e3";rr(L,590*u,CW,78*u,14*u);ctx.fill();
+  ctx.strokeStyle="#d9c391";ctx.lineWidth=2*u;rr(L,590*u,CW,78*u,14*u);ctx.stroke();
+  txt("گاہک کا پتہ:",R-18*u,629*u,27,"#8a5a24");
+  txt(b.address||"—",R-190*u,629*u,fit(b.address||"—",CW-230*u,30,600),"#2b1a0c","right",600);
+  let y=682*u;const amtW=300*u,serW=150*u,itemW=CW-amtW-serW;
+  ctx.fillStyle="#4a2a10";rr(L,y,CW,54*u,10*u);ctx.fill();
+  txt("نمبر شمار",R-serW/2,y+28*u,27,"#f3d27a","center");txt("تفصیل سامان",L+amtW+itemW/2,y+28*u,27,"#f3d27a","center");
+  txt("قیمت، روپے",L+amtW/2,y+28*u,27,"#f3d27a","center");y+=54*u;
+  const rows=Math.max(6,b.items.length);
+  const rowH=Math.min(80*u,Math.max(38*u,(1160*u-y)/rows));
+  const iFont=rows>12?24:rows>10?27:rows>8?30:32, pFont=rows>12?26:rows>10?29:rows>8?32:34;
+  for(let i=0;i<rows;i++){
+    if(i%2===0){ctx.fillStyle="#fdf8ec";ctx.fillRect(L,y,CW,rowH);}
+    ctx.strokeStyle="#e3d3b8";ctx.lineWidth=1.5*u;ctx.strokeRect(L,y,CW,rowH);
+    ctx.beginPath();ctx.moveTo(L+amtW,y);ctx.lineTo(L+amtW,y+rowH);
+    ctx.moveTo(R-serW,y);ctx.lineTo(R-serW,y+rowH);ctx.stroke();
+    const it=b.items[i];
+    if(it){txt(String(i+1),R-16*u,y+rowH/2,Math.min(28,iFont),"#6b543a","right",600);
+      txt(it.name,R-serW-18*u,y+rowH/2,fit(it.name,itemW-36*u,iFont,600),"#2b1a0c","right",600);
+      ctx.direction="ltr";txt(fmt(it.price),L+amtW-18*u,y+rowH/2,pFont,"#2b1a0c","right",700,"Georgia,serif");ctx.direction="rtl";}
+    y+=rowH;}
+  y+=26*u;const tw=470*u;
+  const lines=[["کل رقم",t.sub],["ایڈوانس وصول",b.advance]];
+  if(t.extra>0)lines.push(["مزید وصولی",t.extra]);
+  lines.forEach((ln,i)=>{const ly=y+i*54*u;
+    if(i===2){ctx.fillStyle="#fbf4e3";rr(L,ly-25*u,tw,50*u,10*u);ctx.fill();}
+    txt(ln[0],L+tw-16*u,ly,30,"#4a2a10");
+    ctx.direction="ltr";ctx.fillStyle="#2b1a0c";ctx.textAlign="left";ctx.textBaseline="middle";
+    ctx.font="700 "+(33*u)+"px Georgia,serif";ctx.fillText(fmt(ln[1]),L+16*u,ly);ctx.direction="rtl";});
+  const by=y+lines.length*54*u;
+  ctx.fillStyle=t.balance>0?"#a11111":"#177245";rr(L,by-27*u,tw,56*u,12*u);ctx.fill();
+  txt(t.balance>0?"بقایا":"بقایا، مکمل وصول",L+tw-16*u,by+2*u,30,"#fff");
+  ctx.direction="ltr";ctx.fillStyle="#fff";ctx.textAlign="left";ctx.font="700 "+(37*u)+"px Georgia,serif";
+  ctx.fillText(fmt(Math.max(0,t.balance)),L+16*u,by+2*u);ctx.direction="rtl";
+  ["لال پالش","پیپسی پالش"].forEach((pl,i)=>{const py=y+i*58*u;
+    ctx.strokeStyle="#4a2a10";ctx.lineWidth=2.5*u;ctx.strokeRect(R-38*u,py-19*u,38*u,38*u);
+    if(b.polish===pl){ctx.strokeStyle="#a11111";ctx.lineWidth=6*u;ctx.beginPath();
+      ctx.moveTo(R-32*u,py);ctx.lineTo(R-20*u,py+13*u);ctx.lineTo(R-4*u,py-15*u);ctx.stroke();}
+    txt(pl,R-56*u,py,30,"#2b1a0c","right",600);});
+  if(b.note)txt("نوٹ: "+b.note,R,y+128*u,fit("نوٹ: "+b.note,CW-tw-60*u,28,600),"#2b1a0c","right",600);
+  (b.payments||[]).slice(-5).forEach((pm,i)=>{
+    txt("وصولی: "+fmtDate(pm.date)+" — "+fmt(pm.amount)+" روپے",R,y+(b.note?172:128)*u+i*40*u,24,"#177245","right",600);});
+  const sy=H-215*u,sx=R-430*u;
+  if(signed){ctx.save();ctx.translate(sx+215*u,sy-62*u);ctx.rotate(-0.07);
+    ctx.fillStyle="#182666";ctx.font=(118*u)+'px Allura,"Segoe Script",cursive';
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("Amjad",0,0);ctx.restore();
+    ctx.strokeStyle="#182666";ctx.lineWidth=3*u;ctx.beginPath();
+    ctx.moveTo(sx+45*u,sy-9*u);ctx.quadraticCurveTo(sx+215*u,sy+3*u,R-30*u,sy-31*u);ctx.stroke();}
+  ctx.strokeStyle="#4a2a10";ctx.lineWidth=2.5*u;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(R,sy);ctx.stroke();
+  txt("دستخط: امجد بھائی",R,sy+40*u,29,"#4a2a10");
+  txt(SHOP.name,R,sy+84*u,25,"#6b543a","right",600);
+  ctx.fillStyle="#241105";ctx.fillRect(0,H-92*u,W,92*u);
+  ctx.fillStyle="#d4af37";ctx.fillRect(0,H-99*u,W,7*u);
+  txt(SHOP.addr,W/2,H-46*u,fit(SHOP.addr,W-160*u,29,600),"#f7ead2","center",600);
+}
 function renderHi(signed){const b=saveBill(false);if(!b)return null;
   const c=document.createElement("canvas");c.width=2480;c.height=3508;drawBill(c,b,signed);return{canvas:c,bill:b};}
 function exportPNG(){const r=renderHi(true);if(!r)return;
