@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Allura&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <header>
@@ -53,13 +53,13 @@
 <div class="card">
 <h2 id="formTitle">نیا بل بنائیں</h2>
 <label>گاہک کا نام</label>
-<input id="custName" placeholder="مثلاً محمد احمد">
+<div class="micRow"><input id="custName" placeholder="مثلاً محمد احمد"><button type="button" class="micBtn" onclick="voiceInput('custName',this)" title="بول کر لکھیں">🎤</button></div>
 <div class="row2">
-<div><label>گاہک کا موبائل نمبر</label><input id="custMobile" inputmode="tel" dir="ltr" style="text-align:right" placeholder="03xx-xxxxxxx"></div>
+<div><label>گاہک کا موبائل نمبر</label><div class="micRow"><input id="custMobile" inputmode="tel" dir="ltr" style="text-align:right" placeholder="03xx-xxxxxxx"><button type="button" class="micBtn" onclick="voiceInput('custMobile',this)" title="بول کر لکھیں">🎤</button></div></div>
 <div><label>تاریخ</label><input id="billDate" type="date"></div>
 </div>
 <label>گاہک کا پتہ</label>
-<input id="custAddress" placeholder="گاہک کا مکمل پتہ لکھیں">
+<div class="micRow"><input id="custAddress" placeholder="گاہک کا مکمل پتہ لکھیں"><button type="button" class="micBtn" onclick="voiceInput('custAddress',this)" title="بول کر لکھیں">🎤</button></div>
 <label>مال اٹھانے کی تاریخ</label>
 <input id="pickupDate" type="date">
 <label>چیزیں اور قیمت</label>
@@ -134,6 +134,6 @@
 </div>
 </main>
 <div id="toast"></div>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

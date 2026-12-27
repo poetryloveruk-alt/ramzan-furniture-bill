@@ -396,3 +396,17 @@ handleAuthReturn();
 try{restoreDraft();renderBills();renderLedger();}catch(e){}
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{try{refresh();}catch(e){}});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+function voiceInput(id,btn){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast("اس براؤزر میں بول کر لکھنا نہیں چلتا، کروم استعمال کریں");return;}
+  const r=new SR();r.lang="ur-PK";r.interimResults=false;
+  btn.classList.add("listening");toast("بولیں، سن رہا ہوں…");
+  r.onresult=e=>{let t=e.results[0][0].transcript.trim();
+    if(id==="custMobile"){const map={"۰":"0","۱":"1","۲":"2","۳":"3","۴":"4","۵":"5","۶":"6","۷":"7","۸":"8","۹":"9"};
+      t=t.replace(/[۰-۹]/g,d=>map[d]).replace(/[^0-9]/g,"");}
+    const el=$(id);el.value=t;el.dispatchEvent(new Event("input"));toast("لکھ دیا گیا ✓");};
+  r.onerror=()=>toast("آواز سمجھ نہیں آئی، دوبارہ بولیں");
+  r.onend=()=>btn.classList.remove("listening");
+  r.start();
+}
