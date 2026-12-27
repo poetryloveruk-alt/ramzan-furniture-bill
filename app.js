@@ -318,8 +318,7 @@ function drawBill(canvas,b,signed){
     ctx.moveTo(R-serW,y);ctx.lineTo(R-serW,y+rowH);ctx.stroke();
     const it=b.items[i];
     if(it){txt(String(i+1),R-16*u,y+rowH/2,Math.min(28,iFont),"#6b543a","right",600);
-      ctx.save();ctx.beginPath();ctx.rect(L+amtW+4*u,y+2*u,itemW-8*u,rowH-4*u);ctx.clip();
-      txt(it.name,R-serW-18*u,y+rowH/2,fit(it.name,itemW-36*u,iFont,600),"#2b1a0c","right",600);ctx.restore();
+      txt(it.name,R-serW-18*u,y+rowH/2,fit(it.name,itemW-36*u,iFont+4,600,'"Noto Naskh Arabic",serif'),"#2b1a0c","right",600,'"Noto Naskh Arabic",serif');
       ctx.direction="ltr";txt(fmt(it.price),L+amtW-18*u,y+rowH/2,pFont,"#2b1a0c","right",700,"Georgia,serif");ctx.direction="rtl";}
     y+=rowH;}
   y+=26*u;const tw=470*u;
