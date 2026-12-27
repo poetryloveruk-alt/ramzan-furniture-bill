@@ -310,7 +310,7 @@ function drawBill(canvas,b,signed){
   txt("قیمت، روپے",L+amtW/2,y+28*u,21,"#f3d27a","center");y+=54*u;
   const rows=Math.max(6,b.items.length);
   const rowH=Math.min(80*u,Math.max(38*u,(1160*u-y)/rows));
-  const iFont=rows>12?20:rows>10?22:rows>8?25:28, pFont=rows>12?26:rows>10?29:rows>8?32:34;
+  const iFont=rows>10?22:rows>8?24:28, pFont=rows>12?26:rows>10?29:rows>8?32:34;
   for(let i=0;i<rows;i++){
     if(i%2===0){ctx.fillStyle="#fdf8ec";ctx.fillRect(L,y,CW,rowH);}
     ctx.strokeStyle="#e3d3b8";ctx.lineWidth=1.5*u;ctx.strokeRect(L,y,CW,rowH);
@@ -318,7 +318,7 @@ function drawBill(canvas,b,signed){
     ctx.moveTo(R-serW,y);ctx.lineTo(R-serW,y+rowH);ctx.stroke();
     const it=b.items[i];
     if(it){txt(String(i+1),R-16*u,y+rowH/2,Math.min(28,iFont),"#6b543a","right",600);
-      ctx.save();ctx.translate(0,(y+rowH/2)*(1-0.72));ctx.scale(1,0.72);
+      ctx.save();ctx.translate(0,(y+rowH/2)*(1-0.8));ctx.scale(1,0.8);
       txt(it.name,R-serW-18*u,y+rowH/2,fit(it.name,itemW-36*u,iFont+6,600),"#2b1a0c","right",600);ctx.restore();
       ctx.direction="ltr";txt(fmt(it.price),L+amtW-18*u,y+rowH/2,pFont,"#2b1a0c","right",700,"Georgia,serif");ctx.direction="rtl";}
     y+=rowH;}
