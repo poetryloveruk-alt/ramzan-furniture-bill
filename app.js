@@ -347,8 +347,8 @@ function drawBill(canvas,b,signed){
     ctx.fillStyle="#182666";ctx.font=(118*u)+'px Allura,"Segoe Script",cursive';
     ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("Amjad",0,0);ctx.restore();
     ctx.strokeStyle="#182666";ctx.lineWidth=3*u;ctx.beginPath();
-    ctx.moveTo(sx+45*u,sy-9*u);ctx.quadraticCurveTo(sx+215*u,sy+3*u,R-30*u,sy-31*u);ctx.stroke();}
-  ctx.strokeStyle="#4a2a10";ctx.lineWidth=2.5*u;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(R,sy);ctx.stroke();
+    ctx.moveTo(sx+45*u,sy-9*u);ctx.quadraticCurveTo(sx+215*u,sy+3*u,sx+390*u,sy-25*u);ctx.stroke();}
+  ctx.strokeStyle="#4a2a10";ctx.lineWidth=2.5*u;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+430*u,sy);ctx.stroke();
   txt("دستخط: امجد بھائی",sx+215*u,sy+40*u,29,"#4a2a10","center");
   txt(SHOP.name,sx+215*u,sy+84*u,25,"#6b543a","center",600);
   ctx.fillStyle="#241105";ctx.fillRect(0,H-92*u,W,92*u);
