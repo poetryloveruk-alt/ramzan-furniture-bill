@@ -26,8 +26,18 @@
 <div id="loginCard" class="card">
 <img src="logo.jpg" alt="لوگو">
 <h2>رمضان فرنیچر ہاؤس بل ایپ</h2>
-<p class="note">حساب آن لائن محفوظ رکھنے کے لیے Google سے لاگ ان کریں۔ فون بدل جائے تو بھی اسی لاگ ان سے سارا حساب واپس آ جائے گا۔</p>
+<p class="note">حساب آن لائن محفوظ رکھنے کے لیے Google سے لاگ ان کریں، یا اپنی ای میل اور پاس ورڈ سے خود اکاؤنٹ بنائیں۔ فون بدل جائے تو بھی اسی لاگ ان سے سارا حساب واپس آ جائے گا۔</p>
 <button class="gbtn" onclick="loginGoogle()"><b>G</b> Continue with Google</button>
+<p class="note" style="text-align:center">— یا —</p>
+<label>ای میل</label>
+<input id="authEmail" type="email" dir="ltr" style="text-align:right" placeholder="name@example.com" autocomplete="email">
+<label>پاس ورڈ</label>
+<input id="authPass" type="password" dir="ltr" style="text-align:right" placeholder="کم از کم 6 حروف" autocomplete="current-password">
+<div class="row2">
+<button class="btn" onclick="loginEmail()">لاگ ان کریں</button>
+<button class="btn btnLight" onclick="signupEmail()">نیا اکاؤنٹ بنائیں</button>
+</div>
+<p class="note">نیا اکاؤنٹ بنانے پر آپ کی ای میل پر تصدیقی لنک آئے گا، اسے دبائیں، پھر اسی ای میل اور پاس ورڈ سے لاگ ان کریں۔</p>
 <p class="note">موبائل میں لگانے کے لیے: یہ لنک Chrome میں کھولیں، اوپر تین نقطوں والے مینو سے <b>Add to Home screen</b> یا <b>Install app</b> دبائیں۔</p>
 </div>
 

@@ -31,6 +31,33 @@ async function refreshSession(){
   if(!r.ok)return false;const d=await r.json();session.access_token=d.access_token;session.refresh_token=d.refresh_token;
   localStorage.setItem(SESS,JSON.stringify(session));return true;}catch(e){return false;}
 }
+async function authPost(path,body){
+  const r=await fetch(SB_URL+path,{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));return{r,d};
+}
+function authCreds(){
+  const email=$("authEmail").value.trim(),password=$("authPass").value;
+  if(!email||!email.includes("@")){toast("درست ای میل لکھیں");return null;}
+  if(password.length<6){toast("پاس ورڈ کم از کم 6 حروف کا رکھیں");return null;}
+  return{email,password};
+}
+async function loginEmail(){
+  const c=authCreds();if(!c)return;
+  try{const{r,d}=await authPost("/auth/v1/token?grant_type=password",c);
+    if(!r.ok||!d.access_token){toast("لاگ ان نہیں ہوا، ای میل یا پاس ورڈ غلط ہے، یا ای میل کی تصدیق باقی ہے");return;}
+    session={access_token:d.access_token,refresh_token:d.refresh_token,user:d.user?{id:d.user.id,email:d.user.email}:null};
+    localStorage.setItem(SESS,JSON.stringify(session));updateAuthUI();await pullCloud();toast("لاگ ان ہو گیا ✓");
+  }catch(e){toast("انٹرنیٹ نہیں، لاگ ان نہیں ہوا");}
+}
+async function signupEmail(){
+  const c=authCreds();if(!c)return;
+  try{const{r,d}=await authPost("/auth/v1/signup",Object.assign({},c,{options:{email_redirect_to:location.origin+location.pathname}}));
+    if(!r.ok){toast(d.msg&&d.msg.includes("already")?"اس ای میل کا اکاؤنٹ پہلے سے ہے، لاگ ان کریں":"اکاؤنٹ نہیں بنا، دوبارہ کوشش کریں");return;}
+    if(d.access_token){session={access_token:d.access_token,refresh_token:d.refresh_token,user:d.user?{id:d.user.id,email:d.user.email}:null};
+      localStorage.setItem(SESS,JSON.stringify(session));updateAuthUI();await pullCloud();toast("اکاؤنٹ بن گیا، لاگ ان ہو گیا ✓");}
+    else toast("اکاؤنٹ بن گیا، اپنی ای میل پر آیا تصدیقی لنک دبائیں، پھر لاگ ان کریں");
+  }catch(e){toast("انٹرنیٹ نہیں، اکاؤنٹ نہیں بنا");}
+}
 function loginGoogle(){
   const redirect=location.origin+location.pathname;
   location.href=SB_URL+"/auth/v1/authorize?provider=google&redirect_to="+encodeURIComponent(redirect);
