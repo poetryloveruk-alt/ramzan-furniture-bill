@@ -107,17 +107,15 @@ function collect(){
   const items=[...document.querySelectorAll(".itemRow")].map(r=>({name:r.querySelector(".itName").value.trim(),price:num(r.querySelector(".itPrice").value)})).filter(i=>i.name||i.price>0);
   const old=editingId?DB.bills.find(b=>b.id===editingId):null;
   return{id:editingId||"",no:old?old.no:DB.nextNo,customer:$("custName").value.trim(),mobile:$("custMobile").value.trim(),address:$("custAddress").value.trim(),
-    date:$("billDate").value||today(),pickup:$("pickupDate").value,items,discount:num($("discount").value),
+    date:$("billDate").value||today(),pickup:$("pickupDate").value,items,discount:0,
     advance:num($("advance").value),note:$("note").value.trim(),payments:old?(old.payments||[]):[]};
 }
-function totals(b){const sub=b.items.reduce((s,i)=>s+i.price,0),payable=Math.max(0,sub-b.discount),
+function totals(b){const sub=b.items.reduce((s,i)=>s+i.price,0),payable=sub,
   extra=(b.payments||[]).reduce((s,p)=>s+p.amount,0),paid=b.advance+extra;
   return{sub,payable,extra,paid,balance:payable-paid};}
 function refresh(){
   const b=collect(),t=totals(b);
   $("summary").innerHTML="<div><span>کل رقم</span><b>"+fmt(t.sub)+" روپے</b></div>"+
-   "<div><span>رعایت</span><b>"+fmt(b.discount)+" روپے</b></div>"+
-   "<div><span>قابلِ ادا</span><b>"+fmt(t.payable)+" روپے</b></div>"+
    "<div><span>وصول شدہ</span><b>"+fmt(t.paid)+" روپے</b></div>"+
    '<div class="bal"><span>بقایا</span><b>'+fmt(Math.max(0,t.balance))+" روپے</b></div>"+
    (b.items.length>14?'<div style="color:#a11;font-weight:700">نوٹ: 14 سے زیادہ چیزیں ہیں، لکھائی بہت چھوٹی ہو جائے گی۔ بہتر ہے دو بل بنا لیں۔</div>':"");
@@ -126,7 +124,7 @@ function refresh(){
 }
 function fillForm(b){$("custName").value=b.customer||"";$("custMobile").value=b.mobile||"";$("custAddress").value=b.address||"";
   $("billDate").value=b.date||today();$("pickupDate").value=b.pickup||"";
-  $("discount").value=b.discount||0;$("advance").value=b.advance||0;$("note").value=b.note||"";
+  $("advance").value=b.advance||0;$("note").value=b.note||"";
   $("items").innerHTML="";(b.items&&b.items.length?b.items:[{}]).forEach(i=>addItem(i.name,i.price));refresh();}
 function newBill(keep){editingId=null;$("formTitle").textContent="نیا بل بنائیں";
   if(!keep)localStorage.removeItem(DRAFT);fillForm({date:today(),items:[{}]});}
@@ -270,7 +268,7 @@ function drawBill(canvas,b,signed){
       ctx.direction="ltr";txt(fmt(it.price),L+amtW-18*u,y+rowH/2,pFont,"#2b1a0c","right",700,"Georgia,serif");ctx.direction="rtl";}
     y+=rowH;}
   y+=26*u;const tw=470*u;
-  const lines=[["کل رقم",t.sub],["رعایت",b.discount],["قابلِ ادا",t.payable],["ایڈوانس وصول",b.advance]];
+  const lines=[["کل رقم",t.sub],["قابلِ ادا",t.payable],["ایڈوانس وصول",b.advance]];
   if(t.extra>0)lines.push(["مزید وصولی",t.extra]);
   lines.forEach((ln,i)=>{const ly=y+i*54*u;
     if(i===2){ctx.fillStyle="#fbf4e3";rr(L,ly-25*u,tw,50*u,10*u);ctx.fill();}
@@ -331,7 +329,7 @@ function exportPDF(){const r=renderHi(false);if(!r)return;
     toast("PDF بن گئی، دستخط کی جگہ خالی ہے");},"image/jpeg",0.92);}
 
 /* ---------- init ---------- */
-["custName","custMobile","custAddress","billDate","pickupDate","discount","advance","note"].forEach(id=>$(id).addEventListener("input",refresh));
+["custName","custMobile","custAddress","billDate","pickupDate","advance","note"].forEach(id=>$(id).addEventListener("input",refresh));
 $("ledDate").value=today();
 restoreDraft();renderBills();renderLedger();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>refresh());
