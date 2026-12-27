@@ -323,7 +323,7 @@ function drawBill(canvas,b,signed,page,pages){page=page||0;pages=pages||1;
       txt(it.name,R-serW-18*u,y+rowH/2,fit(it.name,itemW-36*u,iFont+6,600),"#2b1a0c","right",600);ctx.restore();
       ctx.direction="ltr";txt(fmt(it.price),L+amtW-18*u,y+rowH/2,pFont,"#2b1a0c","right",700,"Georgia,serif");ctx.direction="rtl";}
     y+=rowH;}
-  if(page<pages-1){txt("جاری ہے، اگلا صفحہ دیکھیں ←",W/2,y+90*u,30,"#a11111","center");
+  if(page<pages-1){
     txt("صفحہ "+(page+1)+" / "+pages,W/2,H-150*u,26,"#6b543a","center",600);
     ctx.fillStyle="#241105";ctx.fillRect(0,H-92*u,W,92*u);
     ctx.fillStyle="#d4af37";ctx.fillRect(0,H-99*u,W,7*u);
