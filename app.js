@@ -262,14 +262,19 @@ function drawBill(canvas,b,signed){
   if(logoImg.complete&&logoImg.naturalWidth)ctx.drawImage(logoImg,cx-cr,cy-cr,cr*2,cr*2);ctx.restore();
   ctx.strokeStyle="#d4af37";ctx.lineWidth=5*u;ctx.beginPath();ctx.arc(cx,cy,cr,0,7);ctx.stroke();
   const tx=W-370*u;
-  txt(SHOP.name,tx,68*u,fit(SHOP.name,tx-60*u,106),"#f3d27a");
+  txt(SHOP.name,tx,96*u,fit(SHOP.name,tx-60*u,100),"#f3d27a");
   txt(SHOP.addr,tx,202*u,fit(SHOP.addr,tx-60*u,36),"#f7ead2","right",600);
   txt(SHOP.names,tx,266*u,fit(SHOP.names,tx-40*u,37),"#f3d27a","right",600);
   ctx.direction="ltr";txt(SHOP.phones,tx,322*u,36,"#f3d27a","right",700,"Georgia,serif");ctx.direction="rtl";
   ctx.fillStyle="#c9962e";ctx.fillRect(0,340*u,W,48*u);
   txt(SHOP.tag,W/2,356*u,27,"#2b1a0c","center",700);
-  ctx.save();ctx.translate(40*u,H/2);ctx.rotate(-Math.PI/2);
-  ctx.fillStyle="rgba(170,20,20,.8)";ctx.font="700 "+(30*u)+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillStyle="#4a2a10";ctx.fillRect(0,388*u,64*u,H-388*u-99*u);
+  ctx.fillStyle="#c9962e";ctx.fillRect(64*u,388*u,5*u,H-388*u-99*u);
+  ctx.save();ctx.translate(W/2,H/2);ctx.rotate(-0.32);
+  ctx.fillStyle="rgba(74,42,16,.07)";ctx.font="700 "+(92*u)+'px "Noto Nastaliq Urdu",serif';
+  ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(SHOP.name,0,0);ctx.restore();
+  ctx.save();ctx.translate(34*u,H/2);ctx.rotate(-Math.PI/2);
+  ctx.fillStyle="#f3d27a";ctx.font="700 "+(30*u)+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="middle";
   try{ctx.letterSpacing=(7*u)+"px";}catch(e){}
   ctx.fillText("NOT VALID FOR COURT",0,0);ctx.restore();try{ctx.letterSpacing="0px";}catch(e){}
   const L=88*u,R=W-64*u,CW=R-L;
