@@ -153,8 +153,9 @@ function refresh(){
   $("summary").innerHTML="<div><span>کل رقم</span><b>"+fmt(t.sub)+" روپے</b></div>"+
    "<div><span>وصول شدہ</span><b>"+fmt(t.paid)+" روپے</b></div>"+
    '<div class="bal"><span>بقایا</span><b>'+fmt(Math.max(0,t.balance))+" روپے</b></div>"+
-   (b.items.length>14?'<div style="color:#a11;font-weight:700">نوٹ: 14 سے زیادہ چیزیں ہیں، لکھائی بہت چھوٹی ہو جائے گی۔ بہتر ہے دو بل بنا لیں۔</div>':"");
-  drawBill($("preview"),b,true);
+   (b.items.length>8?'<div style="color:#177245;font-weight:700">8 سے زیادہ چیزیں ہیں، بل کے دو صفحے بنیں گے۔</div>':"");
+  const pages=Math.max(1,Math.ceil(b.items.length/8)),box=$("previews");box.innerHTML="";
+  for(let i=0;i<pages;i++){const c=document.createElement("canvas");c.width=1240;c.height=1754;c.className="previewCanvas";box.appendChild(c);drawBill(c,b,true,i,pages);}
   if(!editingId)try{localStorage.setItem(DRAFT,JSON.stringify(b));}catch(e){}
 }
 function fillForm(b){$("custName").value=b.customer||"";$("custMobile").value=b.mobile||"";$("custAddress").value=b.address||"";
@@ -246,7 +247,7 @@ function importBackup(input){const f=input.files[0];if(!f)return;
   }catch(e){toast("یہ درست بیک اپ فائل نہیں");}});input.value="";}
 
 /* ---------- bill drawing ---------- */
-function drawBill(canvas,b,signed){
+function drawBill(canvas,b,signed,page,pages){page=page||0;pages=pages||1;
   const W=canvas.width,H=canvas.height,u=W/1240,ctx=canvas.getContext("2d"),t=totals(b);
   ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
   const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();};
@@ -308,20 +309,25 @@ function drawBill(canvas,b,signed){
   ctx.fillStyle="#4a2a10";rr(L,y,CW,54*u,10*u);ctx.fill();
   txt("نمبر شمار",R-serW/2,y+28*u,21,"#f3d27a","center");txt("تفصیل سامان",L+amtW+itemW/2,y+28*u,21,"#f3d27a","center");
   txt("قیمت، روپے",L+amtW/2,y+28*u,21,"#f3d27a","center");y+=54*u;
-  const rows=Math.max(6,b.items.length);
-  const rowH=Math.min(80*u,Math.max(38*u,(1160*u-y)/rows));
-  const iFont=rows>10?22:rows>8?24:28, pFont=rows>12?26:rows>10?29:rows>8?32:34;
+  const pageItems=b.items.slice(page*8,page*8+8);const rows=8;
+  const rowH=(1160*u-y)/8;
+  const iFont=28, pFont=34;
   for(let i=0;i<rows;i++){
     if(i%2===0){ctx.fillStyle="#fdf8ec";ctx.fillRect(L,y,CW,rowH);}
     ctx.strokeStyle="#e3d3b8";ctx.lineWidth=1.5*u;ctx.strokeRect(L,y,CW,rowH);
     ctx.beginPath();ctx.moveTo(L+amtW,y);ctx.lineTo(L+amtW,y+rowH);
     ctx.moveTo(R-serW,y);ctx.lineTo(R-serW,y+rowH);ctx.stroke();
-    const it=b.items[i];
-    if(it){txt(String(i+1),R-16*u,y+rowH/2,Math.min(28,iFont),"#6b543a","right",600);
+    const it=pageItems[i];
+    if(it){txt(String(page*8+i+1),R-16*u,y+rowH/2,Math.min(28,iFont),"#6b543a","right",600);
       ctx.save();ctx.translate(0,(y+rowH/2)*(1-0.8));ctx.scale(1,0.8);
       txt(it.name,R-serW-18*u,y+rowH/2,fit(it.name,itemW-36*u,iFont+6,600),"#2b1a0c","right",600);ctx.restore();
       ctx.direction="ltr";txt(fmt(it.price),L+amtW-18*u,y+rowH/2,pFont,"#2b1a0c","right",700,"Georgia,serif");ctx.direction="rtl";}
     y+=rowH;}
+  if(page<pages-1){txt("جاری ہے، اگلا صفحہ دیکھیں ←",W/2,y+90*u,30,"#a11111","center");
+    txt("صفحہ "+(page+1)+" / "+pages,W/2,H-150*u,26,"#6b543a","center",600);
+    ctx.fillStyle="#241105";ctx.fillRect(0,H-92*u,W,92*u);
+    ctx.fillStyle="#d4af37";ctx.fillRect(0,H-99*u,W,7*u);
+    txt(SHOP.addr,W/2,H-46*u,fit(SHOP.addr,W-160*u,29,600),"#f7ead2","center",600);return;}
   y+=26*u;const tw=470*u;
   const lines=[["کل رقم",t.sub],["ایڈوانس وصول",b.advance]];
   if(t.extra>0)lines.push(["مزید وصولی",t.extra]);
@@ -355,39 +361,49 @@ function drawBill(canvas,b,signed){
   ctx.fillStyle="#241105";ctx.fillRect(0,H-92*u,W,92*u);
   ctx.fillStyle="#d4af37";ctx.fillRect(0,H-99*u,W,7*u);
   txt(SHOP.addr,W/2,H-46*u,fit(SHOP.addr,W-160*u,29,600),"#f7ead2","center",600);
+  if(pages>1)txt("صفحہ "+(page+1)+" / "+pages,W/2,H-150*u,26,"#6b543a","center",600);
 }
 function renderHi(signed){const b=saveBill(false);if(!b)return null;
-  const c=document.createElement("canvas");c.width=3720;c.height=5260;drawBill(c,b,signed);return{canvas:c,bill:b};}
+  const pages=Math.max(1,Math.ceil(b.items.length/8)),canvases=[];
+  for(let i=0;i<pages;i++){const c=document.createElement("canvas");c.width=3720;c.height=5260;drawBill(c,b,signed,i,pages);canvases.push(c);}
+  return{canvas:canvases[0],canvases,bill:b};}
 function exportPNG(){const r=renderHi(true);if(!r)return;
-  r.canvas.toBlob(bl=>{download(bl,"Ramzan-Furniture-Bill-"+billCode(r.bill)+".png");toast("PNG سلپ بن گئی، دستخط سمیت");},"image/png");}
+  r.canvases.forEach((c,i)=>setTimeout(()=>c.toBlob(bl=>download(bl,"Ramzan-Furniture-Bill-"+billCode(r.bill)+(r.canvases.length>1?"-page"+(i+1):"")+".png"),"image/png"),i*600));
+  toast(r.canvases.length>1?"دونوں صفحوں کی سلپ بن گئی":"PNG سلپ بن گئی، دستخط سمیت");}
 async function sharePNG(){const r=renderHi(true);if(!r)return;
-  const bl=await new Promise(res=>r.canvas.toBlob(res,"image/png"));
-  const file=new File([bl],"Ramzan-Furniture-Bill-"+billCode(r.bill)+".png",{type:"image/png"});
-  if(navigator.canShare&&navigator.canShare({files:[file]})){
-    try{await navigator.share({files:[file],title:"رمضان فرنیچر ہاؤس — بل نمبر "+billCode(r.bill)});return;}catch(e){if(e.name==="AbortError")return;}}
-  download(bl,file.name);toast("سلپ محفوظ ہو گئی، واٹس ایپ سے بھیج دیں");}
-function buildPDF(jpeg,w,h){
+  const files=[];
+  for(let i=0;i<r.canvases.length;i++){const bl=await new Promise(res=>r.canvases[i].toBlob(res,"image/png"));
+    files.push(new File([bl],"Ramzan-Furniture-Bill-"+billCode(r.bill)+(r.canvases.length>1?"-page"+(i+1):"")+".png",{type:"image/png"}));}
+  if(navigator.canShare&&navigator.canShare({files})){
+    try{await navigator.share({files,title:"رمضان فرنیچر ہاؤس — بل نمبر "+billCode(r.bill)});return;}catch(e){if(e.name==="AbortError")return;}}
+  files.forEach((f,i)=>setTimeout(()=>download(f,f.name),i*600));toast("سلپ محفوظ ہو گئی، واٹس ایپ سے بھیج دیں");}
+function buildPDF(images){
   const enc=new TextEncoder(),parts=[],offsets=[];let len=0;
   const push=x=>{const a=typeof x==="string"?enc.encode(x):x;parts.push(a);len+=a.length;};
   push("%PDF-1.4\n");
   const obj=(n,body)=>{offsets[n]=len;push(n+" 0 obj\n");push(body);push("\nendobj\n");};
+  const kids=images.map((_,i)=>(3+i*3)+" 0 R").join(" ");
   obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
-  obj(2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
-  obj(3,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>");
-  offsets[4]=len;
-  push("4 0 obj\n<< /Type /XObject /Subtype /Image /Width "+w+" /Height "+h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpeg.length+" >>\nstream\n");
-  push(jpeg);push("\nendstream\nendobj\n");
-  const content="q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
-  obj(5,"<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream");
-  const xref=len;push("xref\n0 6\n0000000000 65535 f \n");
-  for(let i=1;i<=5;i++)push(String(offsets[i]).padStart(10,"0")+" 00000 n \n");
-  push("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");
+  obj(2,"<< /Type /Pages /Kids ["+kids+"] /Count "+images.length+" >>");
+  images.forEach((im,i)=>{const pn=3+i*3,imn=pn+1,cn=pn+2;
+    obj(pn,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 "+imn+" 0 R >> >> /Contents "+cn+" 0 R >>");
+    offsets[imn]=len;
+    push(imn+" 0 obj\n<< /Type /XObject /Subtype /Image /Width "+im.w+" /Height "+im.h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+im.jpeg.length+" >>\nstream\n");
+    push(im.jpeg);push("\nendstream\nendobj\n");
+    const content="q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+    obj(cn,"<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream");});
+  const total=2+images.length*3,xref=len;
+  push("xref\n0 "+(total+1)+"\n0000000000 65535 f \n");
+  for(let i=1;i<=total;i++)push(String(offsets[i]).padStart(10,"0")+" 00000 n \n");
+  push("trailer\n<< /Size "+(total+1)+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");
   const out=new Uint8Array(len);let p=0;parts.forEach(a=>{out.set(a,p);p+=a.length;});
   return new Blob([out],{type:"application/pdf"});}
-function exportPDF(){const r=renderHi(false);if(!r)return;
-  r.canvas.toBlob(async bl=>{const jpeg=new Uint8Array(await bl.arrayBuffer());
-    download(buildPDF(jpeg,r.canvas.width,r.canvas.height),"Ramzan-Furniture-Bill-"+billCode(r.bill)+".pdf");
-    toast("PDF بن گئی، دستخط کی جگہ خالی ہے");},"image/jpeg",0.96);}
+async function exportPDF(){const r=renderHi(false);if(!r)return;
+  const images=[];
+  for(const c of r.canvases){const bl=await new Promise(res=>c.toBlob(res,"image/jpeg",0.96));
+    images.push({jpeg:new Uint8Array(await bl.arrayBuffer()),w:c.width,h:c.height});}
+  download(buildPDF(images),"Ramzan-Furniture-Bill-"+billCode(r.bill)+".pdf");
+  toast(images.length>1?"دو صفحوں کی PDF بن گئی":"PDF بن گئی، دستخط کی جگہ خالی ہے");}
 
 /* ---------- init ---------- */
 ["custName","custMobile","custAddress","billDate","pickupDate","advance","note"].forEach(id=>$(id).addEventListener("input",refresh));

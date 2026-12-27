@@ -53,3 +53,5 @@ input{width:100%;font:inherit;font-size:17px;padding:8px 12px;border:1.5px solid
 .micRow{display:grid;grid-template-columns:1fr 52px;gap:8px;align-items:center}
 .micBtn{height:50px;border:1.5px solid #cbb489;border-radius:12px;background:#fbf4e3;font-size:22px;cursor:pointer}
 .micBtn.listening{background:#a11111;color:#fff}
+
+.previewCanvas{width:100%;height:auto;display:block;margin-bottom:14px;border:1px solid #e3d3b8;border-radius:10px}
