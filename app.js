@@ -349,8 +349,8 @@ function drawBill(canvas,b,signed){
     ctx.strokeStyle="#182666";ctx.lineWidth=3*u;ctx.beginPath();
     ctx.moveTo(sx+45*u,sy-9*u);ctx.quadraticCurveTo(sx+215*u,sy+3*u,R-30*u,sy-31*u);ctx.stroke();}
   ctx.strokeStyle="#4a2a10";ctx.lineWidth=2.5*u;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(R,sy);ctx.stroke();
-  txt("دستخط: امجد بھائی",R,sy+40*u,29,"#4a2a10");
-  txt(SHOP.name,R,sy+84*u,25,"#6b543a","right",600);
+  txt("دستخط: امجد بھائی",sx+215*u,sy+40*u,29,"#4a2a10","center");
+  txt(SHOP.name,sx+215*u,sy+84*u,25,"#6b543a","center",600);
   ctx.fillStyle="#241105";ctx.fillRect(0,H-92*u,W,92*u);
   ctx.fillStyle="#d4af37";ctx.fillRect(0,H-99*u,W,7*u);
   txt(SHOP.addr,W/2,H-46*u,fit(SHOP.addr,W-160*u,29,600),"#f7ead2","center",600);
