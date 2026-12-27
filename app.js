@@ -2,7 +2,7 @@
 /* Ramzan Furniture House — online bill app (Supabase + Google login) */
 const SB_URL="https://esatrriowiwwpvsyjxam.supabase.co";
 const SB_KEY="sb_publishable_tLfDESAkbMOrQrf_3bgF0g_UZ6g6FKN";
-const SHOP={name:"رمضان فرنیچر ہاؤس",addr:"نزد ٹی ایچ کیو ہسپتال، اولڈ بہاولپور روڈ، کہروڑ پکا",phones:"0305-6365300  |  0300-6700015",tag:"اصل لکڑی کا فرنیچر، آرڈر پر تیار"};
+const SHOP={name:"رمضان فرنیچر ہاؤس",addr:"نزد ٹی ایچ کیو ہسپتال، پرانا بہاولپور روڈ، کہروڑ پکا",phones:"0305-6365300  |  0300-6700015",names:"ارشد چغتائی   |   استاد امجد چغتائی   |   اسلم چغتائی",tag:"اصل لکڑی کا فرنیچر، آرڈر پر تیار"};
 const LKEY="ramzanFurnitureV1",DRAFT="ramzanFurnitureDraft",SESS="rfSession",DIRTY="rfDirty";
 let DB=loadLocal(),editingId=null,ledType="in",editingLedId=null,session=null,syncing=false;
 const logoImg=new Image();logoImg.src="logo.jpg";logoImg.onload=()=>refresh();
@@ -152,7 +152,7 @@ function renderBills(){const q=$("billSearch").value.trim().toLowerCase();
    '<div class="billCard"><b>'+esc(b.customer)+'</b> <span class="meta">بل نمبر '+b.no+"</span>"+
    '<div class="meta">تاریخ: '+fmtDate(b.date)+(b.mobile?' | <span dir="ltr">'+esc(b.mobile)+"</span>":"")+
    (b.pickup?" | مال اٹھانا: "+fmtDate(b.pickup):"")+(b.address?"<br>پتہ: "+esc(b.address):"")+"</div>"+
-   "<div>قابلِ ادا: <b>"+fmt(t.payable)+"</b> روپے &nbsp; وصول: <b>"+fmt(t.paid)+"</b> روپے &nbsp; "+
+   "<div>کل رقم: <b>"+fmt(t.payable)+"</b> روپے &nbsp; وصول: <b>"+fmt(t.paid)+"</b> روپے &nbsp; "+
    (t.balance>0?'<span class="due">بقایا: '+fmt(t.balance)+" روپے</span>":'<span class="done">مکمل وصول</span>')+"</div>"+
    '<div class="mini"><button onclick="openBill(\''+b.id+'\')">کھولیں / ترمیم</button>'+
    (t.balance>0?'<button class="green" onclick="takePayment(\''+b.id+'\')">بقایا وصول کریں</button>':"<button disabled>مکمل</button>")+
@@ -218,16 +218,17 @@ function drawBill(canvas,b,signed){
   function fit(s,maxW,size,weight,family){let s2=size;
     ctx.font=(weight||700)+" "+(s2*u)+"px "+(family||'"Noto Nastaliq Urdu",serif');
     while(ctx.measureText(s).width>maxW&&s2>15){s2-=2;ctx.font=(weight||700)+" "+(s2*u)+"px "+(family||'"Noto Nastaliq Urdu",serif');}return s2;}
-  const g=ctx.createLinearGradient(0,0,W,330*u);g.addColorStop(0,"#4a2a10");g.addColorStop(1,"#241105");
-  ctx.fillStyle=g;ctx.fillRect(0,0,W,330*u);ctx.fillStyle="#d4af37";ctx.fillRect(0,330*u,W,7*u);
-  const cx=W-185*u,cy=165*u,cr=148*u;
+  const g=ctx.createLinearGradient(0,0,W,372*u);g.addColorStop(0,"#4a2a10");g.addColorStop(1,"#241105");
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,372*u);ctx.fillStyle="#d4af37";ctx.fillRect(0,372*u,W,7*u);
+  const cx=W-185*u,cy=186*u,cr=148*u;
   ctx.save();ctx.beginPath();ctx.arc(cx,cy,cr,0,7);ctx.clip();
   if(logoImg.complete&&logoImg.naturalWidth)ctx.drawImage(logoImg,cx-cr,cy-cr,cr*2,cr*2);ctx.restore();
   ctx.strokeStyle="#d4af37";ctx.lineWidth=5*u;ctx.beginPath();ctx.arc(cx,cy,cr,0,7);ctx.stroke();
   const tx=W-370*u;
-  txt(SHOP.name,tx,94*u,fit(SHOP.name,tx-60*u,112),"#f3d27a");
-  txt(SHOP.addr,tx,226*u,fit(SHOP.addr,tx-60*u,39),"#f7ead2","right",600);
-  ctx.direction="ltr";txt(SHOP.phones,tx,292*u,39,"#f3d27a","right",700,"Georgia,serif");ctx.direction="rtl";
+  txt(SHOP.name,tx,68*u,fit(SHOP.name,tx-60*u,106),"#f3d27a");
+  txt(SHOP.addr,tx,202*u,fit(SHOP.addr,tx-60*u,36),"#f7ead2","right",600);
+  txt(SHOP.names,tx,266*u,fit(SHOP.names,tx-40*u,37),"#f3d27a","right",600);
+  ctx.direction="ltr";txt(SHOP.phones,tx,330*u,36,"#f3d27a","right",700,"Georgia,serif");ctx.direction="rtl";
   ctx.save();ctx.translate(40*u,H/2);ctx.rotate(-Math.PI/2);
   ctx.fillStyle="rgba(170,20,20,.8)";ctx.font="700 "+(30*u)+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="middle";
   try{ctx.letterSpacing=(7*u)+"px";}catch(e){}
@@ -240,17 +241,17 @@ function drawBill(canvas,b,signed){
     txt(value,x+w-18*u,y+62*u,fit(value,w-36*u,32,ltr?700:700,ltr?"Georgia,serif":undefined),"#2b1a0c","right",700,ltr?"Georgia,serif":undefined);
     ctx.direction="rtl";}
   const mw=(CW-20*u)/3;
-  metaBox(R-mw,352*u,mw,"بل نمبر",String(b.no),true);
-  metaBox(R-2*mw-10*u,352*u,mw,"تاریخ",fmtDate(b.date),true);
-  metaBox(L,352*u,mw,"مال اٹھانے کی تاریخ",b.pickup?fmtDate(b.pickup):"—",true);
+  metaBox(R-mw,394*u,mw,"بل نمبر",String(b.no),true);
+  metaBox(R-2*mw-10*u,394*u,mw,"تاریخ",fmtDate(b.date),true);
+  metaBox(L,394*u,mw,"مال اٹھانے کی تاریخ",b.pickup?fmtDate(b.pickup):"—",true);
   const hw=(CW-12*u)/2;
-  metaBox(R-hw,450*u,hw,"گاہک کا نام",b.customer||"—");
-  metaBox(L,450*u,hw,"موبائل نمبر",b.mobile||"—",true);
-  ctx.fillStyle="#fbf4e3";rr(L,548*u,CW,78*u,14*u);ctx.fill();
-  ctx.strokeStyle="#d9c391";ctx.lineWidth=2*u;rr(L,548*u,CW,78*u,14*u);ctx.stroke();
-  txt("گاہک کا پتہ:",R-18*u,587*u,27,"#8a5a24");
-  txt(b.address||"—",R-190*u,587*u,fit(b.address||"—",CW-230*u,30,600),"#2b1a0c","right",600);
-  let y=640*u;const amtW=300*u,serW=150*u,itemW=CW-amtW-serW;
+  metaBox(R-hw,492*u,hw,"گاہک کا نام",b.customer||"—");
+  metaBox(L,492*u,hw,"موبائل نمبر",b.mobile||"—",true);
+  ctx.fillStyle="#fbf4e3";rr(L,590*u,CW,78*u,14*u);ctx.fill();
+  ctx.strokeStyle="#d9c391";ctx.lineWidth=2*u;rr(L,590*u,CW,78*u,14*u);ctx.stroke();
+  txt("گاہک کا پتہ:",R-18*u,629*u,27,"#8a5a24");
+  txt(b.address||"—",R-190*u,629*u,fit(b.address||"—",CW-230*u,30,600),"#2b1a0c","right",600);
+  let y=682*u;const amtW=300*u,serW=150*u,itemW=CW-amtW-serW;
   ctx.fillStyle="#4a2a10";rr(L,y,CW,54*u,10*u);ctx.fill();
   txt("نمبر شمار",R-serW/2,y+28*u,27,"#f3d27a","center");txt("تفصیل سامان",L+amtW+itemW/2,y+28*u,27,"#f3d27a","center");
   txt("قیمت، روپے",L+amtW/2,y+28*u,27,"#f3d27a","center");y+=54*u;
@@ -268,7 +269,7 @@ function drawBill(canvas,b,signed){
       ctx.direction="ltr";txt(fmt(it.price),L+amtW-18*u,y+rowH/2,pFont,"#2b1a0c","right",700,"Georgia,serif");ctx.direction="rtl";}
     y+=rowH;}
   y+=26*u;const tw=470*u;
-  const lines=[["کل رقم",t.sub],["قابلِ ادا",t.payable],["ایڈوانس وصول",b.advance]];
+  const lines=[["کل رقم",t.sub],["ایڈوانس وصول",b.advance]];
   if(t.extra>0)lines.push(["مزید وصولی",t.extra]);
   lines.forEach((ln,i)=>{const ly=y+i*54*u;
     if(i===2){ctx.fillStyle="#fbf4e3";rr(L,ly-25*u,tw,50*u,10*u);ctx.fill();}
