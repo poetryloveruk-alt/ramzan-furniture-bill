@@ -1,0 +1,339 @@
+"use strict";
+/* Ramzan Furniture House — online bill app (Supabase + Google login) */
+const SB_URL="https://esatrriowiwwpvsyjxam.supabase.co";
+const SB_KEY="sb_publishable_tLfDESAkbMOrQrf_3bgF0g_UZ6g6FKN";
+const SHOP={name:"رمضان فرنیچر ہاؤس",addr:"نزد ٹی ایچ کیو ہسپتال، اولڈ بہاولپور روڈ، کہروڑ پکا",phones:"0305-6365300  |  0300-6700015",tag:"اصل لکڑی کا فرنیچر، آرڈر پر تیار"};
+const LKEY="ramzanFurnitureV1",DRAFT="ramzanFurnitureDraft",SESS="rfSession",DIRTY="rfDirty";
+let DB=loadLocal(),editingId=null,ledType="in",editingLedId=null,session=null,syncing=false;
+const logoImg=new Image();logoImg.src="logo.jpg";logoImg.onload=()=>refresh();
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function num(v){const n=parseFloat(String(v??"").replace(/,/g,""));return isNaN(n)?0:Math.max(0,n);}
+function fmt(n){return Math.round(n).toLocaleString("en-US");}
+function today(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function fmtDate(s){if(!s)return"—";const p=s.split("-");return p.length===3?p[2]+"-"+p[1]+"-"+p[0]:s;}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function toast(m){const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(t._h);t._h=setTimeout(()=>t.style.display="none",2800);}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LKEY));if(d&&Array.isArray(d.bills))return d;}catch(e){}return{bills:[],ledger:[],nextNo:1};}
+function persistLocal(){localStorage.setItem(LKEY,JSON.stringify(DB));}
+
+/* ---------- Supabase REST ---------- */
+async function sb(path,opts){
+  opts=opts||{};opts.headers=Object.assign({apikey:SB_KEY,"Content-Type":"application/json"},opts.headers||{});
+  if(session)opts.headers.Authorization="Bearer "+session.access_token;
+  const r=await fetch(SB_URL+path,opts);
+  if(r.status===401&&session&&session.refresh_token){if(await refreshSession())return sb(path,opts);}
+  return r;
+}
+async function refreshSession(){
+  try{const r=await fetch(SB_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:SB_KEY,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:session.refresh_token})});
+  if(!r.ok)return false;const d=await r.json();session.access_token=d.access_token;session.refresh_token=d.refresh_token;
+  localStorage.setItem(SESS,JSON.stringify(session));return true;}catch(e){return false;}
+}
+function loginGoogle(){
+  const redirect=location.origin+location.pathname;
+  location.href=SB_URL+"/auth/v1/authorize?provider=google&redirect_to="+encodeURIComponent(redirect);
+}
+async function handleAuthReturn(){
+  if(location.hash.includes("access_token")){
+    const p=new URLSearchParams(location.hash.slice(1));
+    session={access_token:p.get("access_token"),refresh_token:p.get("refresh_token")};
+    history.replaceState(null,"",location.pathname);
+    const r=await sb("/auth/v1/user");if(r.ok){const u=await r.json();session.user={id:u.id,email:u.email};}
+    localStorage.setItem(SESS,JSON.stringify(session));
+  }else{
+    try{session=JSON.parse(localStorage.getItem(SESS));}catch(e){session=null;}
+    if(session&&!session.user){const r=await sb("/auth/v1/user").catch(()=>null);
+      if(r&&r.ok){const u=await r.json();session.user={id:u.id,email:u.email};localStorage.setItem(SESS,JSON.stringify(session));}
+      else if(r&&r.status===401){session=null;localStorage.removeItem(SESS);}}
+  }
+  updateAuthUI();
+  if(session&&session.user)await pullCloud();
+}
+function logout(){session=null;localStorage.removeItem(SESS);updateAuthUI();toast("لاگ آؤٹ ہو گیا");}
+function updateAuthUI(){
+  const logged=!!(session&&session.user);
+  $("loginCard").classList.toggle("hidden",logged);
+  $("appMain").classList.toggle("hidden",!logged);
+  if(logged)$("userEmail").textContent=session.user.email||"";
+  setSync(logged?(navigator.onLine?"آن لائن محفوظ":"انٹرنیٹ نہیں، بعد میں محفوظ ہوگا"):"",navigator.onLine);
+}
+function setSync(msg,ok){const b=$("syncBar");b.textContent=msg;b.className=ok?"":"off";b.id="syncBar";}
+async function pullCloud(){
+  setSync("حساب لوڈ ہو رہا ہے…",true);
+  try{
+    const r=await sb("/rest/v1/rf_data?select=data,updated_at&owner=eq."+session.user.id);
+    if(!r.ok)throw new Error(r.status);
+    const rows=await r.json();
+    if(rows.length&&rows[0].data&&Array.isArray(rows[0].data.bills)){
+      if(localStorage.getItem(DIRTY)){await pushCloud();}
+      else{DB=rows[0].data;persistLocal();}
+    }else if(DB.bills.length||DB.ledger.length){await pushCloud();}
+    setSync("آن لائن محفوظ ✓",true);
+  }catch(e){setSync(navigator.onLine?"آن لائن حساب نہیں ملا، فون والا حساب دکھ رہا ہے":"انٹرنیٹ نہیں، بعد میں محفوظ ہوگا",false);}
+  newBill(true);renderBills();renderLedger();
+}
+async function pushCloud(){
+  if(!session||!session.user||syncing)return;
+  if(!navigator.onLine){localStorage.setItem(DIRTY,"1");setSync("انٹرنیٹ نہیں، بعد میں محفوظ ہوگا",false);return;}
+  syncing=true;setSync("محفوظ ہو رہا ہے…",true);
+  try{
+    const r=await sb("/rest/v1/rf_data",{method:"POST",headers:{Prefer:"resolution=merge-duplicates"},
+      body:JSON.stringify({owner:session.user.id,data:DB,updated_at:new Date().toISOString()})});
+    if(!r.ok)throw new Error(r.status);
+    localStorage.removeItem(DIRTY);setSync("آن لائن محفوظ ہو گیا ✓",true);
+  }catch(e){localStorage.setItem(DIRTY,"1");setSync("محفوظ نہیں ہوا، انٹرنیٹ آنے پر خود ہو جائے گا",false);}
+  syncing=false;
+}
+function persist(){persistLocal();localStorage.setItem(DIRTY,"1");pushCloud();}
+window.addEventListener("online",()=>{if(localStorage.getItem(DIRTY))pushCloud();else setSync("آن لائن محفوظ ✓",true);});
+window.addEventListener("offline",()=>setSync("انٹرنیٹ نہیں، بعد میں محفوظ ہوگا",false));
+
+/* ---------- tabs / form ---------- */
+function showTab(t){["bill","bills","ledger"].forEach(x=>{
+  $("sec"+x[0].toUpperCase()+x.slice(1)).classList.toggle("hidden",x!==t);
+  $("tab"+x[0].toUpperCase()+x.slice(1)).classList.toggle("on",x===t);});
+  if(t==="bills")renderBills();if(t==="ledger")renderLedger();window.scrollTo(0,0);}
+function addItem(name,price){
+  const d=document.createElement("div");d.className="itemRow";
+  d.innerHTML='<input class="itName" placeholder="چیز کا نام"><input class="itPrice" type="number" inputmode="numeric" min="0" placeholder="قیمت"><button type="button">×</button>';
+  d.querySelector(".itName").value=name||"";d.querySelector(".itPrice").value=price||"";
+  d.querySelector("button").onclick=()=>{d.remove();if(!$("items").children.length)addItem();refresh();};
+  d.querySelectorAll("input").forEach(i=>i.addEventListener("input",refresh));
+  $("items").appendChild(d);
+}
+function collect(){
+  const items=[...document.querySelectorAll(".itemRow")].map(r=>({name:r.querySelector(".itName").value.trim(),price:num(r.querySelector(".itPrice").value)})).filter(i=>i.name||i.price>0);
+  const old=editingId?DB.bills.find(b=>b.id===editingId):null;
+  return{id:editingId||"",no:old?old.no:DB.nextNo,customer:$("custName").value.trim(),mobile:$("custMobile").value.trim(),address:$("custAddress").value.trim(),
+    date:$("billDate").value||today(),pickup:$("pickupDate").value,items,discount:num($("discount").value),
+    advance:num($("advance").value),note:$("note").value.trim(),payments:old?(old.payments||[]):[]};
+}
+function totals(b){const sub=b.items.reduce((s,i)=>s+i.price,0),payable=Math.max(0,sub-b.discount),
+  extra=(b.payments||[]).reduce((s,p)=>s+p.amount,0),paid=b.advance+extra;
+  return{sub,payable,extra,paid,balance:payable-paid};}
+function refresh(){
+  const b=collect(),t=totals(b);
+  $("summary").innerHTML="<div><span>کل رقم</span><b>"+fmt(t.sub)+" روپے</b></div>"+
+   "<div><span>رعایت</span><b>"+fmt(b.discount)+" روپے</b></div>"+
+   "<div><span>قابلِ ادا</span><b>"+fmt(t.payable)+" روپے</b></div>"+
+   "<div><span>وصول شدہ</span><b>"+fmt(t.paid)+" روپے</b></div>"+
+   '<div class="bal"><span>بقایا</span><b>'+fmt(Math.max(0,t.balance))+" روپے</b></div>"+
+   (b.items.length>14?'<div style="color:#a11;font-weight:700">نوٹ: 14 سے زیادہ چیزیں ہیں، لکھائی بہت چھوٹی ہو جائے گی۔ بہتر ہے دو بل بنا لیں۔</div>':"");
+  drawBill($("preview"),b,true);
+  if(!editingId)try{localStorage.setItem(DRAFT,JSON.stringify(b));}catch(e){}
+}
+function fillForm(b){$("custName").value=b.customer||"";$("custMobile").value=b.mobile||"";$("custAddress").value=b.address||"";
+  $("billDate").value=b.date||today();$("pickupDate").value=b.pickup||"";
+  $("discount").value=b.discount||0;$("advance").value=b.advance||0;$("note").value=b.note||"";
+  $("items").innerHTML="";(b.items&&b.items.length?b.items:[{}]).forEach(i=>addItem(i.name,i.price));refresh();}
+function newBill(keep){editingId=null;$("formTitle").textContent="نیا بل بنائیں";
+  if(!keep)localStorage.removeItem(DRAFT);fillForm({date:today(),items:[{}]});}
+function restoreDraft(){try{const d=JSON.parse(localStorage.getItem(DRAFT));
+  if(d&&(d.customer||(d.items&&d.items.length))){fillForm(d);return;}}catch(e){}newBill(true);}
+function saveBill(announce){
+  const b=collect();
+  if(!b.customer){toast("پہلے گاہک کا نام لکھیں");$("custName").focus();return null;}
+  if(!b.items.length||totals(b).sub<=0){toast("کم از کم ایک چیز اور اس کی قیمت لکھیں");return null;}
+  if(editingId){const i=DB.bills.findIndex(x=>x.id===editingId);b.id=editingId;
+    if(i>=0)DB.bills[i]=b;else DB.bills.unshift(b);}
+  else{b.id=uid();b.no=DB.nextNo++;DB.bills.unshift(b);editingId=b.id;$("formTitle").textContent="بل نمبر "+b.no+" — ترمیم";}
+  syncAdvanceLedger(b);persist();localStorage.removeItem(DRAFT);refresh();
+  if(announce)toast("بل نمبر "+b.no+" محفوظ ہو گیا");return b;
+}
+function syncAdvanceLedger(b){const id="adv-"+b.id,i=DB.ledger.findIndex(e=>e.id===id);
+  if(b.advance>0){const e={id,type:"in",detail:"بل نمبر "+b.no+" — "+b.customer+" (ایڈوانس)",amount:b.advance,date:b.date,billId:b.id,auto:true};
+    if(i>=0)DB.ledger[i]=e;else DB.ledger.unshift(e);}
+  else if(i>=0)DB.ledger.splice(i,1);}
+
+/* ---------- old bills ---------- */
+function renderBills(){const q=$("billSearch").value.trim().toLowerCase();
+  const list=DB.bills.filter(b=>!q||b.customer.toLowerCase().includes(q)||b.mobile.includes(q)||(b.address||"").toLowerCase().includes(q)||String(b.no)===q);
+  $("billList").innerHTML=list.length?list.map(b=>{const t=totals(b);return(
+   '<div class="billCard"><b>'+esc(b.customer)+'</b> <span class="meta">بل نمبر '+b.no+"</span>"+
+   '<div class="meta">تاریخ: '+fmtDate(b.date)+(b.mobile?' | <span dir="ltr">'+esc(b.mobile)+"</span>":"")+
+   (b.pickup?" | مال اٹھانا: "+fmtDate(b.pickup):"")+(b.address?"<br>پتہ: "+esc(b.address):"")+"</div>"+
+   "<div>قابلِ ادا: <b>"+fmt(t.payable)+"</b> روپے &nbsp; وصول: <b>"+fmt(t.paid)+"</b> روپے &nbsp; "+
+   (t.balance>0?'<span class="due">بقایا: '+fmt(t.balance)+" روپے</span>":'<span class="done">مکمل وصول</span>')+"</div>"+
+   '<div class="mini"><button onclick="openBill(\''+b.id+'\')">کھولیں / ترمیم</button>'+
+   (t.balance>0?'<button class="green" onclick="takePayment(\''+b.id+'\')">بقایا وصول کریں</button>':"<button disabled>مکمل</button>")+
+   '<button class="red" onclick="deleteBill(\''+b.id+'\')">حذف</button></div></div>');}).join("")
+   :'<div class="card">کوئی بل نہیں ملا۔</div>';}
+function openBill(id){const b=DB.bills.find(x=>x.id===id);if(!b)return;
+  editingId=id;$("formTitle").textContent="بل نمبر "+b.no+" — ترمیم";fillForm(b);showTab("bill");}
+function takePayment(id){const b=DB.bills.find(x=>x.id===id);if(!b)return;const t=totals(b);
+  const v=prompt("بقایا "+fmt(t.balance)+" روپے ہے۔ کتنی رقم وصول ہوئی؟",t.balance);if(v===null)return;
+  const amt=num(v);if(amt<=0){toast("درست رقم لکھیں");return;}
+  b.payments=b.payments||[];b.payments.push({date:today(),amount:amt});
+  DB.ledger.unshift({id:uid(),type:"in",detail:"بل نمبر "+b.no+" — "+b.customer+" (بقایا وصولی)",amount:amt,date:today(),billId:b.id,auto:true});
+  persist();renderBills();toast(fmt(amt)+" روپے وصولی درج ہو گئی");}
+function deleteBill(id){const b=DB.bills.find(x=>x.id===id);if(!b)return;
+  if(!confirm("بل نمبر "+b.no+" ("+b.customer+") حذف کر دیں؟ اس کی وصولیاں حساب سے بھی نکل جائیں گی۔"))return;
+  DB.bills=DB.bills.filter(x=>x.id!==id);DB.ledger=DB.ledger.filter(e=>e.billId!==id);
+  if(editingId===id)newBill();persist();renderBills();toast("بل حذف ہو گیا");}
+
+/* ---------- ledger ---------- */
+function setLedType(t){ledType=t;$("tgIn").className=t==="in"?"onIn":"";$("tgOut").className=t==="out"?"onOut":"";}
+function saveLedger(){const detail=$("ledDetail").value.trim(),amount=num($("ledAmount").value),date=$("ledDate").value||today();
+  if(!detail){toast("تفصیل لکھیں");return;}if(amount<=0){toast("رقم لکھیں");return;}
+  if(editingLedId){const e=DB.ledger.find(x=>x.id===editingLedId);
+    if(e)Object.assign(e,{type:ledType,detail,amount,date});
+    editingLedId=null;$("ledTitle").textContent="آمدن / خرچ شامل کریں";}
+  else DB.ledger.unshift({id:uid(),type:ledType,detail,amount,date});
+  $("ledDetail").value="";$("ledAmount").value="";$("ledDate").value=today();
+  persist();renderLedger();toast("حساب درج ہو گیا");}
+function renderLedger(){let ti=0,to=0;DB.ledger.forEach(e=>e.type==="in"?ti+=e.amount:to+=e.amount);
+  $("totIn").textContent=fmt(ti);$("totOut").textContent=fmt(to);$("totBal").textContent=fmt(ti-to);
+  const q=$("ledSearch").value.trim().toLowerCase();
+  const list=[...DB.ledger].sort((a,b)=>b.date.localeCompare(a.date)).filter(e=>!q||e.detail.toLowerCase().includes(q));
+  $("ledList").innerHTML=list.length?list.map(e=>(
+   '<div class="ledCard"><div class="ledRow"><div><b>'+esc(e.detail)+'</b><div class="meta">'+fmtDate(e.date)+(e.auto?" | بل سے خود درج":"")+'</div></div>'+
+   '<div class="'+(e.type==="in"?"amtIn":"amtOut")+'">'+(e.type==="in"?"+":"−")+" "+fmt(e.amount)+"</div></div>"+
+   (e.auto?"":'<div class="mini" style="grid-template-columns:1fr 1fr"><button onclick="editLedger(\''+e.id+'\')">ترمیم</button><button class="red" onclick="deleteLedger(\''+e.id+'\')">حذف</button></div>')+"</div>")).join("")
+   :'<div class="card">ابھی کوئی حساب درج نہیں۔</div>';}
+function editLedger(id){const e=DB.ledger.find(x=>x.id===id);if(!e)return;
+  editingLedId=id;setLedType(e.type);$("ledDetail").value=e.detail;$("ledAmount").value=e.amount;$("ledDate").value=e.date;
+  $("ledTitle").textContent="حساب میں ترمیم";window.scrollTo(0,0);}
+function deleteLedger(id){if(!confirm("یہ حساب حذف کر دیں؟"))return;
+  DB.ledger=DB.ledger.filter(e=>e.id!==id);persist();renderLedger();toast("حذف ہو گیا");}
+
+/* ---------- backup ---------- */
+function download(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},800);}
+function exportBackup(){download(new Blob([JSON.stringify(DB,null,2)],{type:"application/json"}),"ramzan-furniture-backup-"+today()+".json");toast("بیک اپ فائل بن گئی");}
+function importBackup(input){const f=input.files[0];if(!f)return;
+  f.text().then(s=>{try{const d=JSON.parse(s);
+    if(!Array.isArray(d.bills)||!Array.isArray(d.ledger))throw 0;
+    if(!confirm("بیک اپ واپس لانے سے موجودہ حساب اس سے بدل جائے گا اور آن لائن بھی یہی محفوظ ہوگا۔ جاری رکھیں؟"))return;
+    DB=d;DB.nextNo=d.nextNo||(Math.max(0,...d.bills.map(b=>b.no||0))+1);
+    persist();newBill();renderBills();renderLedger();toast("بیک اپ واپس آ گیا اور آن لائن محفوظ ہو رہا ہے");
+  }catch(e){toast("یہ درست بیک اپ فائل نہیں");}});input.value="";}
+
+/* ---------- bill drawing ---------- */
+function drawBill(canvas,b,signed){
+  const W=canvas.width,H=canvas.height,u=W/1240,ctx=canvas.getContext("2d"),t=totals(b);
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+  const rr=(x,y,w,h,r)=>{ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();};
+  function txt(s,x,y,size,color,align,weight,family){ctx.fillStyle=color;ctx.textAlign=align||"right";ctx.textBaseline="middle";
+    ctx.font=(weight||700)+" "+(size*u)+"px "+(family||'"Noto Nastaliq Urdu",serif');ctx.fillText(s,x,y);}
+  function fit(s,maxW,size,weight,family){let s2=size;
+    ctx.font=(weight||700)+" "+(s2*u)+"px "+(family||'"Noto Nastaliq Urdu",serif');
+    while(ctx.measureText(s).width>maxW&&s2>15){s2-=2;ctx.font=(weight||700)+" "+(s2*u)+"px "+(family||'"Noto Nastaliq Urdu",serif');}return s2;}
+  const g=ctx.createLinearGradient(0,0,W,330*u);g.addColorStop(0,"#4a2a10");g.addColorStop(1,"#241105");
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,330*u);ctx.fillStyle="#d4af37";ctx.fillRect(0,330*u,W,7*u);
+  const cx=W-185*u,cy=165*u,cr=148*u;
+  ctx.save();ctx.beginPath();ctx.arc(cx,cy,cr,0,7);ctx.clip();
+  if(logoImg.complete&&logoImg.naturalWidth)ctx.drawImage(logoImg,cx-cr,cy-cr,cr*2,cr*2);ctx.restore();
+  ctx.strokeStyle="#d4af37";ctx.lineWidth=5*u;ctx.beginPath();ctx.arc(cx,cy,cr,0,7);ctx.stroke();
+  const tx=W-370*u;
+  txt(SHOP.name,tx,94*u,fit(SHOP.name,tx-60*u,112),"#f3d27a");
+  txt(SHOP.addr,tx,226*u,fit(SHOP.addr,tx-60*u,39),"#f7ead2","right",600);
+  ctx.direction="ltr";txt(SHOP.phones,tx,292*u,39,"#f3d27a","right",700,"Georgia,serif");ctx.direction="rtl";
+  ctx.save();ctx.translate(40*u,H/2);ctx.rotate(-Math.PI/2);
+  ctx.fillStyle="rgba(170,20,20,.8)";ctx.font="700 "+(30*u)+"px Georgia,serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  try{ctx.letterSpacing=(7*u)+"px";}catch(e){}
+  ctx.fillText("NOT VALID FOR COURT",0,0);ctx.restore();try{ctx.letterSpacing="0px";}catch(e){}
+  const L=88*u,R=W-64*u,CW=R-L;
+  function metaBox(x,y,w,label,value,ltr){ctx.fillStyle="#fbf4e3";rr(x,y,w,88*u,14*u);ctx.fill();
+    ctx.strokeStyle="#d9c391";ctx.lineWidth=2*u;rr(x,y,w,88*u,14*u);ctx.stroke();
+    txt(label,x+w-18*u,y+24*u,25,"#8a5a24");
+    if(ltr)ctx.direction="ltr";
+    txt(value,x+w-18*u,y+62*u,fit(value,w-36*u,32,ltr?700:700,ltr?"Georgia,serif":undefined),"#2b1a0c","right",700,ltr?"Georgia,serif":undefined);
+    ctx.direction="rtl";}
+  const mw=(CW-20*u)/3;
+  metaBox(R-mw,352*u,mw,"بل نمبر",String(b.no),true);
+  metaBox(R-2*mw-10*u,352*u,mw,"تاریخ",fmtDate(b.date),true);
+  metaBox(L,352*u,mw,"مال اٹھانے کی تاریخ",b.pickup?fmtDate(b.pickup):"—",true);
+  const hw=(CW-12*u)/2;
+  metaBox(R-hw,450*u,hw,"گاہک کا نام",b.customer||"—");
+  metaBox(L,450*u,hw,"موبائل نمبر",b.mobile||"—",true);
+  ctx.fillStyle="#fbf4e3";rr(L,548*u,CW,78*u,14*u);ctx.fill();
+  ctx.strokeStyle="#d9c391";ctx.lineWidth=2*u;rr(L,548*u,CW,78*u,14*u);ctx.stroke();
+  txt("گاہک کا پتہ:",R-18*u,587*u,27,"#8a5a24");
+  txt(b.address||"—",R-190*u,587*u,fit(b.address||"—",CW-230*u,30,600),"#2b1a0c","right",600);
+  let y=640*u;const amtW=300*u,serW=150*u,itemW=CW-amtW-serW;
+  ctx.fillStyle="#4a2a10";rr(L,y,CW,54*u,10*u);ctx.fill();
+  txt("نمبر شمار",R-serW/2,y+28*u,27,"#f3d27a","center");txt("تفصیل سامان",L+amtW+itemW/2,y+28*u,27,"#f3d27a","center");
+  txt("قیمت، روپے",L+amtW/2,y+28*u,27,"#f3d27a","center");y+=54*u;
+  const rows=Math.max(6,b.items.length);
+  const rowH=Math.min(76*u,Math.max(36*u,(1160*u-y)/rows));
+  const iFont=rows>12?24:rows>10?27:rows>8?30:32, pFont=rows>12?26:rows>10?29:rows>8?32:34;
+  for(let i=0;i<rows;i++){
+    if(i%2===0){ctx.fillStyle="#fdf8ec";ctx.fillRect(L,y,CW,rowH);}
+    ctx.strokeStyle="#e3d3b8";ctx.lineWidth=1.5*u;ctx.strokeRect(L,y,CW,rowH);
+    ctx.beginPath();ctx.moveTo(L+amtW,y);ctx.lineTo(L+amtW,y+rowH);
+    ctx.moveTo(R-serW,y);ctx.lineTo(R-serW,y+rowH);ctx.stroke();
+    const it=b.items[i];
+    if(it){txt(String(i+1),R-16*u,y+rowH/2,Math.min(28,iFont),"#6b543a","right",600);
+      txt(it.name,R-serW-18*u,y+rowH/2,fit(it.name,itemW-36*u,iFont,600),"#2b1a0c","right",600);
+      ctx.direction="ltr";txt(fmt(it.price),L+amtW-18*u,y+rowH/2,pFont,"#2b1a0c","right",700,"Georgia,serif");ctx.direction="rtl";}
+    y+=rowH;}
+  y+=26*u;const tw=470*u;
+  const lines=[["کل رقم",t.sub],["رعایت",b.discount],["قابلِ ادا",t.payable],["ایڈوانس وصول",b.advance]];
+  if(t.extra>0)lines.push(["مزید وصولی",t.extra]);
+  lines.forEach((ln,i)=>{const ly=y+i*54*u;
+    if(i===2){ctx.fillStyle="#fbf4e3";rr(L,ly-25*u,tw,50*u,10*u);ctx.fill();}
+    txt(ln[0],L+tw-16*u,ly,30,"#4a2a10");
+    ctx.direction="ltr";ctx.fillStyle="#2b1a0c";ctx.textAlign="left";ctx.textBaseline="middle";
+    ctx.font="700 "+(33*u)+"px Georgia,serif";ctx.fillText(fmt(ln[1]),L+16*u,ly);ctx.direction="rtl";});
+  const by=y+lines.length*54*u;
+  ctx.fillStyle=t.balance>0?"#a11111":"#177245";rr(L,by-27*u,tw,56*u,12*u);ctx.fill();
+  txt(t.balance>0?"بقایا":"بقایا، مکمل وصول",L+tw-16*u,by+2*u,30,"#fff");
+  ctx.direction="ltr";ctx.fillStyle="#fff";ctx.textAlign="left";ctx.font="700 "+(37*u)+"px Georgia,serif";
+  ctx.fillText(fmt(Math.max(0,t.balance)),L+16*u,by+2*u);ctx.direction="rtl";
+  txt(SHOP.tag,R,y+12*u,fit(SHOP.tag,CW-tw-60*u,31),"#8a5a24");
+  if(b.note)txt("نوٹ: "+b.note,R,y+72*u,fit("نوٹ: "+b.note,CW-tw-60*u,28,600),"#2b1a0c","right",600);
+  const sy=H-215*u,sx=R-430*u;
+  if(signed){ctx.save();ctx.translate(sx+215*u,sy-62*u);ctx.rotate(-0.07);
+    ctx.fillStyle="#182666";ctx.font=(118*u)+'px Allura,"Segoe Script",cursive';
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("Amjad",0,0);ctx.restore();
+    ctx.strokeStyle="#182666";ctx.lineWidth=3*u;ctx.beginPath();
+    ctx.moveTo(sx+45*u,sy-9*u);ctx.quadraticCurveTo(sx+215*u,sy+3*u,R-30*u,sy-31*u);ctx.stroke();}
+  ctx.strokeStyle="#4a2a10";ctx.lineWidth=2.5*u;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(R,sy);ctx.stroke();
+  txt("دستخط: امجد بھائی",R,sy+40*u,29,"#4a2a10");
+  txt(SHOP.name,R,sy+84*u,25,"#6b543a","right",600);
+  ctx.fillStyle="#241105";ctx.fillRect(0,H-92*u,W,92*u);
+  ctx.fillStyle="#d4af37";ctx.fillRect(0,H-99*u,W,7*u);
+  txt(SHOP.addr,W/2,H-46*u,fit(SHOP.addr,W-160*u,29,600),"#f7ead2","center",600);
+}
+function renderHi(signed){const b=saveBill(false);if(!b)return null;
+  const c=document.createElement("canvas");c.width=2480;c.height=3508;drawBill(c,b,signed);return{canvas:c,bill:b};}
+function exportPNG(){const r=renderHi(true);if(!r)return;
+  r.canvas.toBlob(bl=>{download(bl,"Ramzan-Furniture-Bill-"+r.bill.no+".png");toast("PNG سلپ بن گئی، دستخط سمیت");},"image/png");}
+async function sharePNG(){const r=renderHi(true);if(!r)return;
+  const bl=await new Promise(res=>r.canvas.toBlob(res,"image/png"));
+  const file=new File([bl],"Ramzan-Furniture-Bill-"+r.bill.no+".png",{type:"image/png"});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{await navigator.share({files:[file],title:"رمضان فرنیچر ہاؤس — بل نمبر "+r.bill.no});return;}catch(e){if(e.name==="AbortError")return;}}
+  download(bl,file.name);toast("سلپ محفوظ ہو گئی، واٹس ایپ سے بھیج دیں");}
+function buildPDF(jpeg,w,h){
+  const enc=new TextEncoder(),parts=[],offsets=[];let len=0;
+  const push=x=>{const a=typeof x==="string"?enc.encode(x):x;parts.push(a);len+=a.length;};
+  push("%PDF-1.4\n");
+  const obj=(n,body)=>{offsets[n]=len;push(n+" 0 obj\n");push(body);push("\nendobj\n");};
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>");
+  offsets[4]=len;
+  push("4 0 obj\n<< /Type /XObject /Subtype /Image /Width "+w+" /Height "+h+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpeg.length+" >>\nstream\n");
+  push(jpeg);push("\nendstream\nendobj\n");
+  const content="q 595.28 0 0 841.89 0 0 cm /Im0 Do Q";
+  obj(5,"<< /Length "+content.length+" >>\nstream\n"+content+"\nendstream");
+  const xref=len;push("xref\n0 6\n0000000000 65535 f \n");
+  for(let i=1;i<=5;i++)push(String(offsets[i]).padStart(10,"0")+" 00000 n \n");
+  push("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF");
+  const out=new Uint8Array(len);let p=0;parts.forEach(a=>{out.set(a,p);p+=a.length;});
+  return new Blob([out],{type:"application/pdf"});}
+function exportPDF(){const r=renderHi(false);if(!r)return;
+  r.canvas.toBlob(async bl=>{const jpeg=new Uint8Array(await bl.arrayBuffer());
+    download(buildPDF(jpeg,r.canvas.width,r.canvas.height),"Ramzan-Furniture-Bill-"+r.bill.no+".pdf");
+    toast("PDF بن گئی، دستخط کی جگہ خالی ہے");},"image/jpeg",0.92);}
+
+/* ---------- init ---------- */
+["custName","custMobile","custAddress","billDate","pickupDate","discount","advance","note"].forEach(id=>$(id).addEventListener("input",refresh));
+$("ledDate").value=today();
+restoreDraft();renderBills();renderLedger();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>refresh());
+handleAuthReturn();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});

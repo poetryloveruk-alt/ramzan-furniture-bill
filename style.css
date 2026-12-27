@@ -1,0 +1,51 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:"Noto Nastaliq Urdu",serif;background:#f6efe4;color:#2b1a0c;font-size:18px;line-height:2}
+header{background:linear-gradient(135deg,#241105,#4a2a10);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:14px}
+header img{width:70px;height:70px;border-radius:50%;border:2px solid #d4af37;object-fit:cover}
+header h1{font-size:26px;margin:0;line-height:1.9;color:#f3d27a}
+header p{margin:0;font-size:14px;color:#f7ead2;line-height:1.8}
+main{max-width:760px;margin:0 auto;padding:12px 12px 40px}
+.tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;position:sticky;top:0;z-index:5;background:#f6efe4;padding:8px 0}
+.tabs button{border:2px solid #8a5a24;background:#fff;color:#4a2a10;border-radius:14px;padding:8px 4px;font:inherit;font-weight:700;cursor:pointer}
+.tabs button.on{background:#4a2a10;color:#f3d27a}
+.card{background:#fff;border:1px solid #e3d3b8;border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 2px 10px rgba(74,42,16,.08)}
+.card h2{margin:0 0 8px;font-size:21px;color:#4a2a10}
+label{display:block;font-weight:700;margin:8px 0 2px}
+input{width:100%;font:inherit;font-size:17px;padding:8px 12px;border:1.5px solid #cbb489;border-radius:12px;background:#fffdf8;color:#2b1a0c;line-height:1.8}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.itemRow{display:grid;grid-template-columns:1fr 125px 44px;gap:8px;margin-bottom:8px;align-items:center}
+.itemRow button{height:50px;border:none;border-radius:12px;background:#f3e2e2;color:#a11;font-size:22px;cursor:pointer}
+.btn{border:none;border-radius:14px;padding:10px;font:inherit;font-weight:700;cursor:pointer;width:100%}
+.btnGold{background:linear-gradient(135deg,#b8860b,#d4af37);color:#241105}
+.btnBrown{background:#4a2a10;color:#fff}.btnGreen{background:#177245;color:#fff}
+.btnLight{background:#efe3cb;color:#4a2a10;border:1.5px solid #cbb489}
+.btnGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.sum{background:#fbf4e3;border:1.5px dashed #b8860b;border-radius:14px;padding:8px 14px;margin-top:12px}
+.sum div{display:flex;justify-content:space-between}
+.sum .bal{font-size:20px;font-weight:700;color:#a11;border-top:1px solid #d9c391}
+.note{font-size:14px;color:#6b543a;line-height:1.9}
+#preview{width:100%;height:auto;border:1px solid #d9c391;border-radius:10px;background:#fff}
+.search{margin-bottom:12px}
+.billCard,.ledCard{background:#fff;border:1px solid #e3d3b8;border-radius:16px;padding:12px 15px;margin-bottom:10px}
+.meta{font-size:14px;color:#6b543a}.due{color:#a11;font-weight:700}.done{color:#177245;font-weight:700}
+.mini{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+.mini button{border:none;border-radius:11px;padding:7px 4px;font:inherit;font-size:15px;font-weight:700;cursor:pointer;background:#efe3cb;color:#4a2a10}
+.mini button.red{background:#f3e2e2;color:#a11}.mini button.green{background:#dff2e6;color:#177245}
+.tot3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.tot3 div{background:#fff;border:1px solid #e3d3b8;border-radius:14px;padding:8px 6px;text-align:center}
+.tot3 small{display:block;color:#6b543a}.tot3 b{font-size:18px}
+.toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.toggle button{border:2px solid #cbb489;background:#fff;border-radius:13px;padding:9px;font:inherit;font-weight:700;cursor:pointer}
+.toggle button.onIn{background:#177245;color:#fff;border-color:#177245}
+.toggle button.onOut{background:#a11;color:#fff;border-color:#a11}
+.amtIn{color:#177245;font-weight:700}.amtOut{color:#a11;font-weight:700}
+.ledRow{display:flex;justify-content:space-between;gap:10px}
+#syncBar{position:sticky;top:64px;z-index:4;text-align:center;font-size:14px;font-weight:700;border-radius:12px;padding:2px 10px;margin-bottom:10px;background:#dff2e6;color:#177245}
+#syncBar.off{background:#fde8e8;color:#a11}
+#toast{position:fixed;bottom:22px;right:50%;transform:translateX(50%);background:#241105;color:#fff;padding:9px 22px;border-radius:30px;font-weight:700;display:none;z-index:50;max-width:92vw;text-align:center}
+.hidden{display:none}
+#loginCard{text-align:center;padding:28px 18px}
+#loginCard img{width:130px;height:130px;border-radius:50%;border:3px solid #d4af37}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:12px;background:#fff;border:2px solid #cbb489;border-radius:14px;padding:10px;font:inherit;font-weight:700;font-size:19px;cursor:pointer;width:100%}
+.gbtn b{font-family:Arial,sans-serif;font-size:24px;background:linear-gradient(90deg,#4285F4,#EA4335,#FBBC05,#34A853);-webkit-background-clip:text;background-clip:text;color:transparent}
+@media(max-width:480px){.itemRow{grid-template-columns:1fr 100px 40px}header h1{font-size:22px}}

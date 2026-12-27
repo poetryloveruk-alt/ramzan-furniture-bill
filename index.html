@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>رمضان فرنیچر ہاؤس — بل ایپ</title>
+<meta name="theme-color" content="#241105">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600;700&family=Allura&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<img src="logo.jpg" alt="لوگو">
+<div>
+<h1>رمضان فرنیچر ہاؤس</h1>
+<p>نزد ٹی ایچ کیو ہسپتال، اولڈ بہاولپور روڈ، کہروڑ پکا</p>
+<p dir="ltr" style="text-align:right">0305-6365300 &nbsp;|&nbsp; 0300-6700015</p>
+</div>
+</header>
+<main>
+<div id="loginCard" class="card">
+<img src="logo.jpg" alt="لوگو">
+<h2>رمضان فرنیچر ہاؤس بل ایپ</h2>
+<p class="note">حساب آن لائن محفوظ رکھنے کے لیے Google سے لاگ ان کریں۔ فون بدل جائے تو بھی اسی لاگ ان سے سارا حساب واپس آ جائے گا۔</p>
+<button class="gbtn" onclick="loginGoogle()"><b>G</b> Continue with Google</button>
+<p class="note">موبائل میں لگانے کے لیے: یہ لنک Chrome میں کھولیں، اوپر تین نقطوں والے مینو سے <b>Add to Home screen</b> یا <b>Install app</b> دبائیں۔</p>
+</div>
+
+<div id="appMain" class="hidden">
+<div id="syncBar">آن لائن محفوظ</div>
+<div class="tabs">
+<button id="tabBill" class="on" onclick="showTab('bill')">نیا بل</button>
+<button id="tabBills" onclick="showTab('bills')">پرانے بل</button>
+<button id="tabLedger" onclick="showTab('ledger')">حساب کتاب</button>
+</div>
+
+<section id="secBill">
+<div class="card">
+<h2 id="formTitle">نیا بل بنائیں</h2>
+<label>گاہک کا نام</label>
+<input id="custName" placeholder="مثلاً محمد احمد">
+<div class="row2">
+<div><label>گاہک کا موبائل نمبر</label><input id="custMobile" inputmode="tel" dir="ltr" style="text-align:right" placeholder="03xx-xxxxxxx"></div>
+<div><label>تاریخ</label><input id="billDate" type="date"></div>
+</div>
+<label>گاہک کا پتہ</label>
+<input id="custAddress" placeholder="گاہک کا مکمل پتہ لکھیں">
+<label>مال اٹھانے کی تاریخ</label>
+<input id="pickupDate" type="date">
+<label>چیزیں اور قیمت</label>
+<div id="items"></div>
+<button class="btn btnLight" onclick="addItem()">+ اور چیز شامل کریں</button>
+<div class="row2">
+<div><label>رعایت (روپے)</label><input id="discount" type="number" inputmode="numeric" min="0" value="0"></div>
+<div><label>ایڈوانس وصول (روپے)</label><input id="advance" type="number" inputmode="numeric" min="0" value="0"></div>
+</div>
+<label>نوٹ (اگر کوئی ہو)</label>
+<input id="note" placeholder="مثلاً رنگ / لکڑی کی تفصیل">
+<div class="sum" id="summary"></div>
+<div class="btnGrid">
+<button class="btn btnBrown" onclick="saveBill(true)">بل محفوظ کریں</button>
+<button class="btn btnLight" onclick="newBill()">نیا خالی بل</button>
+<button class="btn btnGold" onclick="exportPNG()">PNG سلپ بنائیں</button>
+<button class="btn btnGreen" onclick="sharePNG()">واٹس ایپ پر بھیجیں</button>
+</div>
+<button class="btn btnBrown" style="margin-top:10px" onclick="exportPDF()">PDF بنائیں (A4 پرنٹ)</button>
+<p class="note">PNG سلپ پر امجد بھائی کے دستخط خود آ جائیں گے۔ PDF پر دستخط کی جگہ خالی ہوگی، اس پر خود دستخط کرنے ہوں گے۔ بل محفوظ کرتے ہی حساب آن لائن بھی محفوظ ہو جاتا ہے۔</p>
+</div>
+<div class="card">
+<h2>بل کی جھلک</h2>
+<canvas id="preview" width="1240" height="1754"></canvas>
+</div>
+</section>
+
+<section id="secBills" class="hidden">
+<input class="search" id="billSearch" placeholder="نام، موبائل، پتہ یا بل نمبر تلاش کریں" oninput="renderBills()">
+<div id="billList"></div>
+</section>
+
+<section id="secLedger" class="hidden">
+<div class="tot3">
+<div><small>کل آمدن</small><b class="amtIn" id="totIn">0</b></div>
+<div><small>کل خرچ</small><b class="amtOut" id="totOut">0</b></div>
+<div><small>بیلنس</small><b id="totBal">0</b></div>
+</div>
+<div class="card">
+<h2 id="ledTitle">آمدن / خرچ شامل کریں</h2>
+<div class="toggle">
+<button id="tgIn" class="onIn" onclick="setLedType('in')">آمدن (پیسے آئے)</button>
+<button id="tgOut" onclick="setLedType('out')">خرچ (پیسے گئے)</button>
+</div>
+<label>تفصیل</label>
+<input id="ledDetail" placeholder="مثلاً لکڑی خریدی / گاہک سے وصولی">
+<div class="row2">
+<div><label>رقم (روپے)</label><input id="ledAmount" type="number" inputmode="numeric" min="0"></div>
+<div><label>تاریخ</label><input id="ledDate" type="date"></div>
+</div>
+<button class="btn btnBrown" style="margin-top:12px" onclick="saveLedger()">محفوظ کریں</button>
+</div>
+<input class="search" id="ledSearch" placeholder="حساب تلاش کریں" oninput="renderLedger()">
+<div id="ledList"></div>
+<div class="card">
+<h2>بیک اپ اور اکاؤنٹ</h2>
+<p class="note">لاگ ان: <span id="userEmail" dir="ltr"></span><br>
+حساب آن لائن محفوظ رہتا ہے۔ پھر بھی وقتاً فوقتاً بیک اپ فائل بھی محفوظ کر لیں۔ پرانی ایپ کی بیک اپ فائل یہاں لانے سے وہ حساب آن لائن چلا جائے گا۔</p>
+<div class="btnGrid">
+<button class="btn btnLight" onclick="exportBackup()">بیک اپ محفوظ کریں</button>
+<button class="btn btnLight" onclick="document.getElementById('impFile').click()">بیک اپ واپس لائیں</button>
+</div>
+<input type="file" id="impFile" accept=".json,application/json" class="hidden" onchange="importBackup(this)">
+<button class="btn btnLight" style="margin-top:10px" onclick="logout()">لاگ آؤٹ</button>
+<p class="note">موبائل میں لگانے کے لیے Chrome کے تین نقطوں والے مینو سے <b>Add to Home screen</b> یا <b>Install app</b> دبائیں۔</p>
+</div>
+</section>
+</div>
+</main>
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
