@@ -268,6 +268,15 @@ function drawBill(canvas,b,signed){
   ctx.direction="ltr";txt(SHOP.phones,tx,322*u,36,"#f3d27a","right",700,"Georgia,serif");ctx.direction="rtl";
   ctx.fillStyle="#c9962e";ctx.fillRect(0,340*u,W,48*u);
   txt(SHOP.tag,W/2,356*u,27,"#2b1a0c","center",700);
+  ctx.save();ctx.translate(150*u,318*u);ctx.rotate(-0.18);
+  ctx.strokeStyle="rgba(190,30,30,.9)";ctx.lineWidth=5*u;
+  ctx.beginPath();ctx.arc(0,0,82*u,0,7);ctx.stroke();
+  ctx.lineWidth=2.5*u;ctx.beginPath();ctx.arc(0,0,68*u,0,7);ctx.stroke();
+  ctx.fillStyle="rgba(190,30,30,.92)";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.font="700 "+(25*u)+"px Georgia,serif";ctx.fillText("NOT VALID",0,-24*u);
+  ctx.font="700 "+(21*u)+"px Georgia,serif";ctx.fillText("FOR COURT",0,8*u);
+  ctx.font="700 "+(19*u)+"px Georgia,serif";ctx.fillText("★ ★ ★",0,38*u);
+  ctx.restore();
   ctx.fillStyle="#4a2a10";ctx.fillRect(0,388*u,64*u,H-388*u-99*u);
   ctx.fillStyle="#c9962e";ctx.fillRect(64*u,388*u,5*u,H-388*u-99*u);
   ctx.save();ctx.translate(W/2,H/2);ctx.rotate(-0.32);
