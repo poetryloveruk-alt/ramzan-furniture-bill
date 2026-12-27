@@ -289,9 +289,9 @@ function drawBill(canvas,b,signed){
   const L=88*u,R=W-64*u,CW=R-L;
   function metaBox(x,y,w,label,value,ltr){ctx.fillStyle="#fbf4e3";rr(x,y,w,88*u,14*u);ctx.fill();
     ctx.strokeStyle="#d9c391";ctx.lineWidth=2*u;rr(x,y,w,88*u,14*u);ctx.stroke();
-    txt(label,x+w-18*u,y+24*u,25,"#8a5a24");
+    txt(label,x+w-18*u,y+17*u,22,"#8a5a24");
     if(ltr)ctx.direction="ltr";
-    txt(value,x+w-18*u,y+62*u,fit(value,w-36*u,32,ltr?700:700,ltr?"Georgia,serif":undefined),"#2b1a0c","right",700,ltr?"Georgia,serif":undefined);
+    txt(value,x+w-18*u,y+64*u,fit(value,w-36*u,32,ltr?700:700,ltr?"Georgia,serif":undefined),"#2b1a0c","right",700,ltr?"Georgia,serif":undefined);
     ctx.direction="rtl";}
   const mw=(CW-20*u)/3;
   metaBox(R-mw,394*u,mw,"بل نمبر",billCode(b),true);
