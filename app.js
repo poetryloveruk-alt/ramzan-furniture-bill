@@ -242,7 +242,7 @@ function exportPDF(){const r=renderHi(false);if(!r)return;
 /* ---------- init ---------- */
 ["custName","custMobile","custAddress","billDate","pickupDate","advance","note"].forEach(id=>$(id).addEventListener("input",refresh));
 $("ledDate").value=today();
-restoreDraft();renderBills();renderLedger();
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>refresh());
 handleAuthReturn();
+try{restoreDraft();renderBills();renderLedger();}catch(e){}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{try{refresh();}catch(e){}});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
